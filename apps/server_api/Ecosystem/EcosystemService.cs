@@ -276,15 +276,20 @@ public sealed class EcosystemService(AppDbContext db)
         var tokenHash = HashToken(accessToken);
         var normalizedProduct = expectedProduct.Trim().ToLowerInvariant();
         var now = DateTimeOffset.UtcNow;
+        // TokenHash is unique and high entropy. Apply DateTimeOffset/status
+        // checks after materializing one row for SQLite/PostgreSQL parity.
         var connection = await db.EcosystemConnections
             .FirstOrDefaultAsync(
-                x => x.TokenHash == tokenHash &&
-                     x.ProductKey == normalizedProduct &&
-                     x.RevokedAt == null &&
-                     x.ExpiresAt > now,
+                x => x.TokenHash == tokenHash,
                 cancellationToken);
 
-        if (connection is null) return null;
+        if (connection is null ||
+            connection.ProductKey != normalizedProduct ||
+            connection.RevokedAt.HasValue ||
+            connection.ExpiresAt <= now)
+        {
+            return null;
+        }
 
         if (!connection.LastUsedAt.HasValue ||
             now - connection.LastUsedAt.Value >= LastUsedWriteInterval)
