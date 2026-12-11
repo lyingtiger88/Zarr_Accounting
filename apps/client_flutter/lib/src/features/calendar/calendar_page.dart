@@ -516,7 +516,7 @@ class _CalendarPageState extends State<CalendarPage> {
                             ? const Color(0xFFD89A08)
                             : today
                                 ? const Color(0xFFE7C46B)
-                                : const Color(0xFFEDEF F2),
+                                : const Color(0xFFEDEFF2),
                         width: selected || today ? 1.2 : 0.7,
                       ),
                     ),
