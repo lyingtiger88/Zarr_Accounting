@@ -97,6 +97,42 @@ public sealed class CalendarServiceTests
     }
 
     [Fact]
+    public async Task RetryingAnAlreadyAppliedCreateIsIdempotent()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var service = new CalendarService(fixture.Db);
+        var eventId = Guid.NewGuid();
+        var request = new UpsertCalendarEventRequest(
+            eventId,
+            "تماس پیگیری",
+            null,
+            CalendarEventType.Reminder,
+            CalendarEventStatus.Open,
+            new DateOnly(2026, 12, 21),
+            "10:00",
+            null,
+            false,
+            10,
+            null,
+            null,
+            CalendarFinancialDirection.None,
+            null,
+            null,
+            null,
+            0);
+
+        var first = await service.UpsertEventAsync(
+            fixture.Company.Id, fixture.User.Id, eventId, request);
+        var retry = await service.UpsertEventAsync(
+            fixture.Company.Id, fixture.User.Id, eventId, request);
+
+        Assert.Equal(1, first.Revision);
+        Assert.Equal(1, retry.Revision);
+        Assert.Equal(first.UpdatedAt, retry.UpdatedAt);
+        Assert.Equal(1, await fixture.Db.CalendarEvents.CountAsync());
+    }
+
+    [Fact]
     public async Task FinancialCommitmentsAreSummarizedWithoutMixingCurrencies()
     {
         await using var fixture = await TestFixture.CreateAsync();
@@ -176,6 +212,10 @@ public sealed class CalendarServiceTests
             eventId,
             revision: 1);
         Assert.True(deleted);
+        Assert.True(await service.DeleteEventAsync(
+            fixture.Company.Id,
+            eventId,
+            revision: 1));
 
         var ownerOverview = await service.GetOverviewAsync(
             fixture.Company.Id,
