@@ -7,6 +7,7 @@ public sealed record UpsertCalendarEventRequest(
     string Title,
     string? Description,
     CalendarEventType Type,
+    CalendarEventStatus Status,
     DateOnly EventDate,
     string? StartTime,
     string? EndTime,
