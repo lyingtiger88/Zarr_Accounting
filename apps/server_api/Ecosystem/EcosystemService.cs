@@ -185,6 +185,18 @@ public sealed class EcosystemService(AppDbContext db)
             throw new ArgumentException("برای اتصال مال، دسترسی خواندن کاتالوگ کالا الزامی است.");
         }
 
+        if (requestedScopes.Contains("catalog.cost.read", StringComparer.OrdinalIgnoreCase) &&
+            !requestedScopes.Contains("catalog.read", StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("نمایش بهای خرید به مجوز کاتالوگ کالا نیاز دارد.");
+        }
+
+        if (requestedScopes.Contains("inventory.cost.read", StringComparer.OrdinalIgnoreCase) &&
+            !requestedScopes.Contains("inventory.read", StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("نمایش ارزش موجودی به مجوز خواندن موجودی نیاز دارد.");
+        }
+
         if (requestedScopes.Contains("inventory.read", StringComparer.OrdinalIgnoreCase))
         {
             if (!requestedScopes.Contains("warehouse.read", StringComparer.OrdinalIgnoreCase))
