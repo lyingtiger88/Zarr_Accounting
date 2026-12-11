@@ -71,6 +71,7 @@ public sealed class CalendarService(AppDbContext db)
             .Select(x => x.CurrencyId!.Value)
             .Concat(invoices.Where(x => x.CurrencyId.HasValue).Select(x => x.CurrencyId!.Value))
             .Concat(receipts.Where(x => x.CurrencyId.HasValue).Select(x => x.CurrencyId!.Value))
+            .Concat(purchaseOrders.Where(x => x.CurrencyId.HasValue).Select(x => x.CurrencyId!.Value))
             .Distinct()
             .ToArray();
 
