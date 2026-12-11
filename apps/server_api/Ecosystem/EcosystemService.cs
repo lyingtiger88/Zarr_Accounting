@@ -187,6 +187,11 @@ public sealed class EcosystemService(AppDbContext db)
 
         if (requestedScopes.Contains("inventory.read", StringComparer.OrdinalIgnoreCase))
         {
+            if (!requestedScopes.Contains("warehouse.read", StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("برای نمایش موجودی، مجوز مشاهده انبار نیز لازم است.");
+            }
+
             if (request.WarehouseId is not Guid warehouseId)
             {
                 throw new ArgumentException("برای دسترسی موجودی، انبار مرتبط را انتخاب کنید.");
