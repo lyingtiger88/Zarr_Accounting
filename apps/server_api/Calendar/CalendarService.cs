@@ -290,7 +290,7 @@ public sealed class CalendarService(AppDbContext db)
 
         if (request.Type == CalendarEventType.FinancialCommitment)
         {
-            if (request.Amount is null or <= 0m)
+            if (!request.Amount.HasValue || request.Amount.Value <= 0m)
             {
                 throw new ArgumentException("A financial commitment must have an amount greater than zero.");
             }
@@ -516,9 +516,8 @@ public sealed class CalendarService(AppDbContext db)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
 
-        if (TimeOnly.TryParseExact(
+        if (TimeOnly.TryParse(
                 value.Trim(),
-                ["H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss"],
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
                 out var parsed))
