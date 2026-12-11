@@ -226,18 +226,28 @@ public sealed class CalendarService(AppDbContext db)
             activeEvents.Count(x => x.Type == CalendarEventType.Task &&
                                      x.Status == CalendarEventStatus.Open),
             commitments.Count(x => x.EventDate < DateOnly.FromDateTime(DateTime.UtcNow)),
-            commitments
+            GroupTotals(commitments
                 .Where(x => x.FinancialDirection == CalendarFinancialDirection.Incoming)
-                .Sum(x => x.Amount ?? 0m),
-            commitments
+                .Select(x => (x.CurrencyCode ?? "IRR", x.Amount ?? 0m))),
+            GroupTotals(commitments
                 .Where(x => x.FinancialDirection == CalendarFinancialDirection.Outgoing)
-                .Sum(x => x.Amount ?? 0m),
-            transactions
+                .Select(x => (x.CurrencyCode ?? "IRR", x.Amount ?? 0m))),
+            GroupTotals(transactions
                 .Where(x => x.Type == TreasuryTransactionType.Receipt)
-                .Sum(x => x.Amount),
-            transactions
+                .Select(x => (
+                    x.CurrencyId is Guid receiptCurrencyId &&
+                    currencyCodes.TryGetValue(receiptCurrencyId, out var receiptCode)
+                        ? receiptCode
+                        : "IRR",
+                    x.Amount))),
+            GroupTotals(transactions
                 .Where(x => x.Type == TreasuryTransactionType.Payment)
-                .Sum(x => x.Amount));
+                .Select(x => (
+                    x.CurrencyId is Guid paymentCurrencyId &&
+                    currencyCodes.TryGetValue(paymentCurrencyId, out var paymentCode)
+                        ? paymentCode
+                        : "IRR",
+                    x.Amount))));
 
         return new CalendarOverviewView(items, summary);
     }
@@ -412,6 +422,18 @@ public sealed class CalendarService(AppDbContext db)
         existing.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    private static IReadOnlyList<CalendarCurrencyTotalView> GroupTotals(
+        IEnumerable<(string CurrencyCode, decimal Amount)> values)
+    {
+        return values
+            .GroupBy(x => x.CurrencyCode, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(x => new CalendarCurrencyTotalView(
+                x.Key,
+                x.Sum(value => value.Amount)))
+            .ToArray();
     }
 
     private static CalendarEventView MapUserEvent(CalendarEvent item)
