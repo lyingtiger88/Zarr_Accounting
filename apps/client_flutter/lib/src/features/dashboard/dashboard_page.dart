@@ -4,13 +4,14 @@ import '../../core/api/api_client.dart';
 import '../../core/database/local_database.dart';
 import '../../core/date/jalali_date.dart';
 import '../accounting/accounting_home_page.dart';
+import '../calendar/calendar_page.dart';
 import '../auth/login_page.dart';
 import '../reports/reports_center_page.dart';
 import '../sales_inventory/sales_inventory_home_page.dart';
 import '../settings/settings_page.dart';
 import '../treasury/treasury_home_page.dart';
 
-enum _Destination { accounting, sales, treasury, reports, settings }
+enum _Destination { accounting, sales, treasury, reports, settings, calendar }
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({
@@ -33,6 +34,7 @@ class DashboardPage extends StatelessWidget {
   final bool isDemoMode;
 
   static const _operations = <_ActionSpec>[
+    _ActionSpec('تقویم هوشمند', Icons.calendar_month_rounded, Color(0xFF16877D), _Destination.calendar),
     _ActionSpec('فاکتور فروش', Icons.point_of_sale_rounded, Color(0xFFD88B00), _Destination.sales),
     _ActionSpec('رسید خرید', Icons.shopping_basket_outlined, Color(0xFFB88316), _Destination.sales),
     _ActionSpec('لیست فاکتورهای فروش', Icons.receipt_long_outlined, Color(0xFF0B7D78), _Destination.sales),
@@ -108,6 +110,12 @@ class DashboardPage extends StatelessWidget {
           companyId: companyId,
           accessToken: accessToken,
           localDatabase: localDatabase,
+        ),
+      _Destination.calendar => CalendarPage(
+          companyId: companyId,
+          accessToken: accessToken,
+          localDatabase: localDatabase,
+          isDemoMode: isDemoMode,
         ),
     };
 
@@ -330,6 +338,7 @@ class _MainNavigationBar extends StatelessWidget {
 
   static const _items = <_NavEntry>[
     _NavEntry('صفحه اصلی', Icons.home_rounded, null),
+    _NavEntry('تقویم هوشمند', Icons.calendar_month_rounded, _Destination.calendar),
     _NavEntry('عملیات', Icons.flash_on_outlined, _Destination.sales),
     _NavEntry('تعاریف پایه', Icons.category_outlined, _Destination.accounting),
     _NavEntry('حسابداری', Icons.account_balance_outlined, _Destination.accounting),
