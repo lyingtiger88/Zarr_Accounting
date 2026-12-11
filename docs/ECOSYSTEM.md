@@ -120,7 +120,7 @@ Implemented in this milestone:
 
 Follow-up connector work:
 
-- Zurvan Windows/Android token storage, periodic pull, local event import and notification scheduling;
-- Maal secure token storage, catalog/stock import and local cache reconciliation;
+- Zurvan Android WorkManager sync and local AlarmManager notifications are implemented; Windows desktop connector remains pending.
+- Maal secure token storage and read-only catalog/warehouse snapshot cache are implemented in the MAAL `feature/store-mvp` branch.
 - hosted/Windows-service deployment profile for the Zarr API;
 - Maal sale/return write-back after account and product mapping is configured.
