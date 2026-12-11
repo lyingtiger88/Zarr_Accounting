@@ -34,21 +34,19 @@ class DashboardPage extends StatelessWidget {
 
   static const _operations = <_ActionSpec>[
     _ActionSpec('فاکتور فروش', Icons.point_of_sale_rounded, Color(0xFFD88B00), _Destination.sales),
-    _ActionSpec('فاکتور خرید', Icons.shopping_basket_outlined, Color(0xFFB88316), _Destination.sales),
+    _ActionSpec('رسید خرید', Icons.shopping_basket_outlined, Color(0xFFB88316), _Destination.sales),
     _ActionSpec('لیست فاکتورهای فروش', Icons.receipt_long_outlined, Color(0xFF0B7D78), _Destination.sales),
-    _ActionSpec('لیست فاکتورهای خرید', Icons.assignment_outlined, Color(0xFF7B3FA1), _Destination.sales),
+    _ActionSpec('لیست رسیدهای خرید', Icons.assignment_outlined, Color(0xFF7B3FA1), _Destination.sales),
     _ActionSpec('اسناد حسابداری', Icons.account_balance_outlined, Color(0xFF6D3C9C), _Destination.accounting),
     _ActionSpec('عملیات دریافت', Icons.payments_outlined, Color(0xFF278B62), _Destination.treasury),
     _ActionSpec('عملیات پرداخت', Icons.price_check_outlined, Color(0xFFC7473A), _Destination.treasury),
-    _ActionSpec('چک‌های دریافتی', Icons.move_to_inbox_outlined, Color(0xFF267BB7), _Destination.treasury),
-    _ActionSpec('چک‌های پرداختی', Icons.outbox_outlined, Color(0xFFCC4D36), _Destination.treasury),
     _ActionSpec('حواله حساب‌ها', Icons.swap_horiz_rounded, Color(0xFFB78316), _Destination.treasury),
     _ActionSpec('موجودی انبار', Icons.inventory_2_outlined, Color(0xFF16877D), _Destination.sales),
     _ActionSpec('انتقال بین انبارها', Icons.local_shipping_outlined, Color(0xFF4F78A8), _Destination.sales),
   ];
 
   static const _definitions = <_ActionSpec>[
-    _ActionSpec('اطلاعات اشخاص', Icons.groups_2_outlined, Color(0xFF0B7D78), _Destination.sales),
+    _ActionSpec('حساب‌های تفصیلی', Icons.account_tree_outlined, Color(0xFF0B7D78), _Destination.accounting),
     _ActionSpec('بانک‌ها', Icons.account_balance_outlined, Color(0xFFB78316), _Destination.treasury),
     _ActionSpec('کالاها', Icons.inventory_2_outlined, Color(0xFFC7473A), _Destination.sales),
     _ActionSpec('انبارها', Icons.warehouse_outlined, Color(0xFF4F78A8), _Destination.sales),
@@ -63,6 +61,24 @@ class DashboardPage extends StatelessWidget {
     _ActionSpec('گزارش درآمد', Icons.trending_up_rounded, Color(0xFF278B62), _Destination.reports),
     _ActionSpec('مرکز گزارش‌ها', Icons.analytics_outlined, Color(0xFF6D3C9C), _Destination.reports),
   ];
+
+  Future<void> _logout(BuildContext context) async {
+    try {
+      if (!isDemoMode) {
+        await ApiClient().logout(bearerToken: accessToken);
+      }
+    } catch (_) {
+      // Local sign-out still proceeds if the server is unreachable.
+    }
+
+    if (!context.mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => LoginPage(localDatabase: localDatabase),
+      ),
+      (route) => false,
+    );
+  }
 
   void _open(BuildContext context, _Destination destination) {
     final Widget page = switch (destination) {
@@ -116,6 +132,7 @@ class DashboardPage extends StatelessWidget {
                 role: role,
                 isDemoMode: isDemoMode,
                 compact: compact,
+                onLogout: () => _logout(context),
               ),
               _MainNavigationBar(
                 onOpen: (destination) => _open(context, destination),
@@ -148,12 +165,14 @@ class _TopBrandBar extends StatelessWidget {
     required this.role,
     required this.isDemoMode,
     required this.compact,
+    required this.onLogout,
   });
 
   final String displayName;
   final String role;
   final bool isDemoMode;
   final bool compact;
+  final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -271,6 +290,12 @@ class _TopBrandBar extends StatelessWidget {
                 ),
               ],
             ),
+          IconButton(
+            tooltip: 'خروج از حساب',
+            onPressed: onLogout,
+            icon: const Icon(Icons.logout_outlined, size: 20),
+            color: const Color(0xFF858B95),
+          ),
         ],
       ),
     );
