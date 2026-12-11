@@ -10,6 +10,7 @@ import '../../core/auth/secure_session_store.dart';
 import '../../core/database/local_database.dart';
 import '../../core/demo/demo_mode.dart';
 import '../auth/login_page.dart';
+import 'ecosystem_settings_section.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -778,7 +779,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final tabs =
         1 +
         (showMfa ? 1 : 0) +
-        (_canManageUsers ? 2 : 0) +
+        (_canManageUsers ? 3 : 0) +
         (showDevices ? 1 : 0) +
         1;
 
@@ -811,6 +812,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   if (_canManageUsers)
                     const Tab(
+                      icon: Icon(Icons.hub_outlined),
+                      text: 'اکوسیستم و همراه',
+                    ),
+                  if (_canManageUsers)
+                    const Tab(
                       icon: Icon(Icons.security_outlined),
                       text: 'رویدادهای امنیتی',
                     ),
@@ -830,6 +836,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     if (_canManageUsers) _usersTab(),
                     if (showMfa) _mfaTab(),
                     if (showDevices) _devicesTab(),
+                    if (_canManageUsers)
+                      EcosystemSettingsSection(
+                        companyId: widget.companyId,
+                        accessToken: widget.accessToken,
+                        api: _api,
+                      ),
                     if (_canManageUsers) _auditTab(),
                     _backupTab(),
                     _aboutTab(),

@@ -1342,6 +1342,76 @@ class ApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> getEcosystemSettings({
+    required String bearerToken,
+  }) async {
+    final response = await _request(
+      'GET',
+      '/api/ecosystem/settings',
+      bearerToken: bearerToken,
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  Future<Map<String, dynamic>> updateEcosystemSettings({
+    required String bearerToken,
+    required bool mobileCompanionEnabled,
+  }) async {
+    final response = await _request(
+      'PUT',
+      '/api/ecosystem/settings',
+      bearerToken: bearerToken,
+      body: {'mobileCompanionEnabled': mobileCompanionEnabled},
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> getEcosystemConnections({
+    required String bearerToken,
+  }) async {
+    final response = await _request(
+      'GET',
+      '/api/ecosystem/connections',
+      bearerToken: bearerToken,
+    );
+    return (response as List<dynamic>)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createEcosystemConnection({
+    required String bearerToken,
+    required String productKey,
+    required String displayName,
+    required List<String> scopes,
+    String? warehouseId,
+  }) async {
+    final response = await _request(
+      'POST',
+      '/api/ecosystem/connections',
+      bearerToken: bearerToken,
+      body: {
+        'productKey': productKey,
+        'displayName': displayName,
+        'scopes': scopes,
+        if (warehouseId != null) 'warehouseId': warehouseId,
+      },
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  Future<void> revokeEcosystemConnection({
+    required String bearerToken,
+    required String connectionId,
+  }) async {
+    await _request(
+      'POST',
+      '/api/ecosystem/connections/' + connectionId + '/revoke',
+      bearerToken: bearerToken,
+      body: const <String, dynamic>{},
+    );
+  }
+
   Future<Map<String, dynamic>> getCalendarOverview({
     required String bearerToken,
     required DateTime from,

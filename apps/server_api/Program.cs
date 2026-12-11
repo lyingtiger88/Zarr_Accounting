@@ -1,5 +1,6 @@
 using ERPAccounting.Api.Accounting;
 using ERPAccounting.Api.Calendar;
+using ERPAccounting.Api.Ecosystem;
 using ERPAccounting.Api.Contracts;
 using ERPAccounting.Api.Domain;
 using ERPAccounting.Api.Infrastructure;
@@ -80,6 +81,7 @@ builder.Services.AddScoped<CurrencyAccountingService>();
 builder.Services.AddScoped<SalesInventoryService>();
 builder.Services.AddScoped<TreasuryService>();
 builder.Services.AddScoped<CalendarService>();
+builder.Services.AddScoped<EcosystemService>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddRateLimiter(options =>
@@ -160,6 +162,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await SalesInventorySchemaBootstrapper.EnsureAsync(db);
     await TreasurySchemaBootstrapper.EnsureAsync(db);
     await CalendarSchemaBootstrapper.EnsureAsync(db);
+    await EcosystemSchemaBootstrapper.EnsureAsync(db);
     await SecuritySchemaBootstrapper.EnsureAsync(db);
 }
 
@@ -1900,6 +1903,264 @@ calendar.MapDelete("/events/{eventId:guid}", async (
     {
         return Results.Conflict(new { error = ex.Message });
     }
+});
+
+var ecosystem = app.MapGroup("/api/ecosystem");
+
+ecosystem.MapGet("/settings", async (
+    HttpRequest request,
+    AuthService authService,
+    EcosystemService ecosystemService,
+    CancellationToken cancellationToken) =>
+{
+    var user = await CurrentUserAsync(request, authService, cancellationToken);
+    if (user is null) return Results.Unauthorized();
+    if (user.Role is not (UserRole.Owner or UserRole.Administrator))
+        return Results.Forbid();
+
+    return Results.Ok(await ecosystemService.GetCompanySettingsAsync(
+        user.CompanyId,
+        cancellationToken));
+});
+
+ecosystem.MapPut("/settings", async (
+    HttpRequest request,
+    UpdateEcosystemCompanySettingsRequest payload,
+    AuthService authService,
+    EcosystemService ecosystemService,
+    CancellationToken cancellationToken) =>
+{
+    var user = await CurrentUserAsync(request, authService, cancellationToken);
+    if (user is null) return Results.Unauthorized();
+    if (user.Role is not (UserRole.Owner or UserRole.Administrator))
+        return Results.Forbid();
+
+    return Results.Ok(await ecosystemService.UpdateCompanySettingsAsync(
+        user.CompanyId,
+        payload.MobileCompanionEnabled,
+        cancellationToken));
+});
+
+ecosystem.MapGet("/connections", async (
+    HttpRequest request,
+    AuthService authService,
+    EcosystemService ecosystemService,
+    CancellationToken cancellationToken) =>
+{
+    var user = await CurrentUserAsync(request, authService, cancellationToken);
+    if (user is null) return Results.Unauthorized();
+    if (user.Role is not (UserRole.Owner or UserRole.Administrator))
+        return Results.Forbid();
+
+    return Results.Ok(await ecosystemService.GetConnectionsAsync(
+        user.CompanyId,
+        cancellationToken));
+});
+
+ecosystem.MapPost("/connections", async (
+    HttpRequest request,
+    CreateEcosystemConnectionRequest payload,
+    AuthService authService,
+    EcosystemService ecosystemService,
+    CancellationToken cancellationToken) =>
+{
+    var user = await CurrentUserAsync(request, authService, cancellationToken);
+    if (user is null) return Results.Unauthorized();
+    if (user.Role is not (UserRole.Owner or UserRole.Administrator))
+        return Results.Forbid();
+
+    try
+    {
+        var created = await ecosystemService.CreateConnectionAsync(
+            user.CompanyId,
+            user.Id,
+            payload,
+            cancellationToken);
+        return Results.Created(
+            "/api/ecosystem/connections/" + created.Connection.Id,
+            created);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+ecosystem.MapPost("/connections/{connectionId:guid}/revoke", async (
+    HttpRequest request,
+    Guid connectionId,
+    AuthService authService,
+    EcosystemService ecosystemService,
+    CancellationToken cancellationToken) =>
+{
+    var user = await CurrentUserAsync(request, authService, cancellationToken);
+    if (user is null) return Results.Unauthorized();
+    if (user.Role is not (UserRole.Owner or UserRole.Administrator))
+        return Results.Forbid();
+
+    var revoked = await ecosystemService.RevokeConnectionAsync(
+        user.CompanyId,
+        connectionId,
+        cancellationToken);
+    return revoked
+        ? Results.Ok(new { revoked = true })
+        : Results.NotFound(new { error = "Ecosystem connection was not found." });
+});
+
+var ecosystemExternal = app.MapGroup("/api/ecosystem/v1");
+
+ecosystemExternal.MapGet("/calendar", async (
+    HttpRequest request,
+    DateOnly from,
+    DateOnly to,
+    EcosystemService ecosystemService,
+    CalendarService calendarService,
+    CancellationToken cancellationToken) =>
+{
+    var rawHeader = request.Headers.Authorization.ToString();
+    var token = rawHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        ? rawHeader["Bearer ".Length..].Trim()
+        : null;
+    var connection = await ecosystemService.ResolveConnectionAsync(
+        token,
+        "zervan",
+        cancellationToken);
+    if (connection is null) return Results.Unauthorized();
+    if (!EcosystemService.HasScope(connection, "calendar.events.read"))
+        return Results.Forbid();
+
+    try
+    {
+        var overview = await calendarService.GetOverviewAsync(
+            connection.CompanyId,
+            from,
+            to,
+            cancellationToken);
+        var canReadDetails = EcosystemService.HasScope(
+            connection, "calendar.event-details.read");
+        var canReadReminders = EcosystemService.HasScope(
+            connection, "calendar.reminders.read");
+        var canReadFinance = EcosystemService.HasScope(
+            connection, "calendar.finance.details.read");
+        var canReadSummary = EcosystemService.HasScope(
+            connection, "calendar.finance.summary.read");
+
+        var items = overview.Items
+            .Where(x => !x.IsDeleted)
+            .Select(x => new EcosystemCalendarItemView(
+                x.Id,
+                x.SourceType,
+                x.Title,
+                canReadDetails ? x.Description : null,
+                x.Type,
+                x.Status,
+                x.EventDate,
+                x.StartTime,
+                x.EndTime,
+                x.IsAllDay,
+                canReadReminders ? x.ReminderMinutesBefore : null,
+                canReadFinance ? x.Amount : null,
+                canReadFinance ? x.CurrencyCode : null,
+                canReadFinance ? x.FinancialDirection : "None",
+                x.IsReadOnly,
+                x.UpdatedAt))
+            .ToArray();
+
+        return Results.Ok(new EcosystemCalendarFeedView(
+            items,
+            canReadSummary ? overview.Summary : null,
+            DateTimeOffset.UtcNow));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+ecosystemExternal.MapGet("/maal/snapshot", async (
+    HttpRequest request,
+    EcosystemService ecosystemService,
+    SalesInventoryService storeService,
+    CancellationToken cancellationToken) =>
+{
+    var rawHeader = request.Headers.Authorization.ToString();
+    var token = rawHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        ? rawHeader["Bearer ".Length..].Trim()
+        : null;
+    var connection = await ecosystemService.ResolveConnectionAsync(
+        token,
+        "maal",
+        cancellationToken);
+    if (connection is null) return Results.Unauthorized();
+
+    var canReadCatalog = EcosystemService.HasScope(connection, "catalog.read");
+    var canReadInventory = EcosystemService.HasScope(connection, "inventory.read");
+    if (!canReadCatalog) return Results.Forbid();
+
+    var canReadCatalogCost = EcosystemService.HasScope(connection, "catalog.cost.read");
+    var canReadInventoryCost = EcosystemService.HasScope(connection, "inventory.cost.read");
+    var canReadWarehouse = EcosystemService.HasScope(connection, "warehouse.read");
+
+    WarehouseView? warehouse = null;
+    if (canReadInventory)
+    {
+        if (connection.WarehouseId is not Guid warehouseId)
+            return Results.Conflict(new { error = "This Maal connection has no linked warehouse." });
+
+        warehouse = (await storeService.GetWarehousesAsync(
+                connection.CompanyId,
+                cancellationToken))
+            .FirstOrDefault(x => x.Id == warehouseId && x.IsActive);
+        if (warehouse is null)
+            return Results.Conflict(new { error = "The linked warehouse is no longer available." });
+    }
+
+    var products = canReadCatalog
+        ? (await storeService.GetProductsAsync(
+                connection.CompanyId,
+                cancellationToken))
+            .Select(x => new EcosystemMaalProductView(
+                x.Id,
+                x.Sku,
+                x.Name,
+                x.Barcode,
+                x.UnitName,
+                x.Kind,
+                x.TrackInventory,
+                x.SalesPrice,
+                canReadCatalogCost ? x.DefaultPurchasePrice : null,
+                x.IsActive,
+                x.TrackingMode,
+                x.MinimumStock))
+            .ToArray()
+        : [];
+
+    var inventory = canReadInventory && connection.WarehouseId is Guid selectedWarehouse
+        ? (await storeService.GetStockBalancesAsync(
+                connection.CompanyId,
+                selectedWarehouse,
+                cancellationToken))
+            .Select(x => new EcosystemMaalInventoryView(
+                x.ProductId,
+                x.Sku,
+                x.ProductName,
+                x.WarehouseId,
+                canReadWarehouse ? x.WarehouseName : string.Empty,
+                x.Quantity,
+                canReadInventoryCost ? x.AverageCost : null,
+                canReadInventoryCost ? x.InventoryValue : null,
+                x.MinimumStock,
+                x.IsLowStock))
+            .ToArray()
+        : [];
+
+    return Results.Ok(new EcosystemMaalSnapshotView(
+        connection.CompanyId,
+        canReadWarehouse ? warehouse?.Id : null,
+        canReadWarehouse ? warehouse?.Name : null,
+        products,
+        inventory,
+        DateTimeOffset.UtcNow));
 });
 
 var accounting = app.MapGroup("/api/accounting");
