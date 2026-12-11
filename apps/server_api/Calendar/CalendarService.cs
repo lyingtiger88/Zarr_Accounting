@@ -270,7 +270,7 @@ public sealed class CalendarService(AppDbContext db)
             throw new ArgumentException("Event title must contain 1 to 200 characters.");
         }
 
-        if (request.Description?.Length > 2000)
+        if (request.Description is { Length: > 2000 })
         {
             throw new ArgumentException("Event description cannot exceed 2000 characters.");
         }
@@ -311,7 +311,7 @@ public sealed class CalendarService(AppDbContext db)
             throw new ArgumentException("Only financial commitments can carry a forecast amount.");
         }
 
-        if (request.LinkedEntityType?.Length > 60)
+        if (request.LinkedEntityType is { Length: > 60 })
         {
             throw new ArgumentException("Linked entity type is too long.");
         }
@@ -360,7 +360,21 @@ public sealed class CalendarService(AppDbContext db)
         }
         else
         {
-            if (existing.IsDeleted || existing.Revision != request.Revision)
+            if (!existing.IsDeleted &&
+                request.Revision == 0 &&
+                existing.CreatedByUserId == userId &&
+                MatchesRequest(existing, request, startTime, endTime))
+            {
+                // A retry after a successful create/update whose response was lost.
+                return MapUserEvent(existing);
+            }
+
+            var retryingInitialCreate = request.Revision == 0 &&
+                existing.Revision == 1 &&
+                existing.CreatedByUserId == userId;
+
+            if (existing.IsDeleted ||
+                (existing.Revision != request.Revision && !retryingInitialCreate))
             {
                 throw new InvalidOperationException("Calendar event changed on another device. Refresh before editing.");
             }
@@ -407,9 +421,14 @@ public sealed class CalendarService(AppDbContext db)
                 x => x.Id == eventId && x.CompanyId == companyId,
                 cancellationToken);
 
-        if (existing is null || existing.IsDeleted)
+        if (existing is null)
         {
             return false;
+        }
+
+        if (existing.IsDeleted)
+        {
+            return true;
         }
 
         if (existing.Revision != revision)
@@ -422,6 +441,35 @@ public sealed class CalendarService(AppDbContext db)
         existing.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    private static bool MatchesRequest(
+        CalendarEvent existing,
+        UpsertCalendarEventRequest request,
+        TimeOnly? startTime,
+        TimeOnly? endTime)
+    {
+        return existing.Title == request.Title.Trim() &&
+               existing.Description == NullIfBlank(request.Description) &&
+               existing.Type == request.Type &&
+               existing.Status == request.Status &&
+               existing.EventDate == request.EventDate &&
+               existing.StartTime == (request.IsAllDay ? null : startTime) &&
+               existing.EndTime == (request.IsAllDay ? null : endTime) &&
+               existing.IsAllDay == request.IsAllDay &&
+               existing.ReminderMinutesBefore == request.ReminderMinutesBefore &&
+               existing.Amount == (request.Type == CalendarEventType.FinancialCommitment
+                   ? request.Amount
+                   : null) &&
+               existing.CurrencyCode == (request.Type == CalendarEventType.FinancialCommitment
+                   ? request.CurrencyCode?.Trim().ToUpperInvariant()
+                   : null) &&
+               existing.FinancialDirection == (request.Type == CalendarEventType.FinancialCommitment
+                   ? request.FinancialDirection
+                   : CalendarFinancialDirection.None) &&
+               existing.LinkedEntityType == NullIfBlank(request.LinkedEntityType) &&
+               existing.LinkedEntityId == request.LinkedEntityId &&
+               existing.AssignedToUserId == request.AssignedToUserId;
     }
 
     private static IReadOnlyList<CalendarCurrencyTotalView> GroupTotals(
