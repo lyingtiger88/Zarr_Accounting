@@ -1,4 +1,5 @@
 using ERPAccounting.Api.Accounting;
+using ERPAccounting.Api.Calendar;
 using ERPAccounting.Api.Contracts;
 using ERPAccounting.Api.Domain;
 using ERPAccounting.Api.Infrastructure;
@@ -78,6 +79,7 @@ builder.Services.AddScoped<AccountingService>();
 builder.Services.AddScoped<CurrencyAccountingService>();
 builder.Services.AddScoped<SalesInventoryService>();
 builder.Services.AddScoped<TreasuryService>();
+builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddRateLimiter(options =>
@@ -157,6 +159,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await CurrencySchemaBootstrapper.EnsureAsync(db);
     await SalesInventorySchemaBootstrapper.EnsureAsync(db);
     await TreasurySchemaBootstrapper.EnsureAsync(db);
+    await CalendarSchemaBootstrapper.EnsureAsync(db);
     await SecuritySchemaBootstrapper.EnsureAsync(db);
 }
 
@@ -1807,6 +1810,91 @@ treasury.MapPost("/transactions", async (
     catch (ArgumentException ex)
     {
         return Results.BadRequest(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+});
+
+var calendar = app.MapGroup("/api/calendar");
+
+calendar.MapGet("/overview", async (
+    HttpRequest request,
+    DateOnly from,
+    DateOnly to,
+    AuthService authService,
+    CalendarService calendarService,
+    CancellationToken cancellationToken) =>
+{
+    var user = await CurrentUserAsync(request, authService, cancellationToken);
+    if (user is null) return Results.Unauthorized();
+
+    try
+    {
+        return Results.Ok(await calendarService.GetOverviewAsync(
+            user.CompanyId,
+            from,
+            to,
+            cancellationToken));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+calendar.MapPut("/events/{eventId:guid}", async (
+    HttpRequest request,
+    Guid eventId,
+    UpsertCalendarEventRequest payload,
+    AuthService authService,
+    CalendarService calendarService,
+    CancellationToken cancellationToken) =>
+{
+    var user = await CurrentUserAsync(request, authService, cancellationToken);
+    if (user is null) return Results.Unauthorized();
+    if (!CanWriteSalesInventory(user)) return Results.Forbid();
+
+    try
+    {
+        return Results.Ok(await calendarService.UpsertEventAsync(
+            user.CompanyId,
+            user.Id,
+            eventId,
+            payload,
+            cancellationToken));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+});
+
+calendar.MapDelete("/events/{eventId:guid}", async (
+    HttpRequest request,
+    Guid eventId,
+    int revision,
+    AuthService authService,
+    CalendarService calendarService,
+    CancellationToken cancellationToken) =>
+{
+    var user = await CurrentUserAsync(request, authService, cancellationToken);
+    if (user is null) return Results.Unauthorized();
+    if (!CanWriteSalesInventory(user)) return Results.Forbid();
+
+    try
+    {
+        var deleted = await calendarService.DeleteEventAsync(
+            user.CompanyId,
+            eventId,
+            revision,
+            cancellationToken);
+        return deleted ? Results.NoContent() : Results.NotFound();
     }
     catch (InvalidOperationException ex)
     {
