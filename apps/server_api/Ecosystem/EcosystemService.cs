@@ -274,11 +274,12 @@ public sealed class EcosystemService(AppDbContext db)
         }
 
         var tokenHash = HashToken(accessToken);
+        var normalizedProduct = expectedProduct.Trim().ToLowerInvariant();
         var now = DateTimeOffset.UtcNow;
         var connection = await db.EcosystemConnections
             .FirstOrDefaultAsync(
                 x => x.TokenHash == tokenHash &&
-                     x.ProductKey == expectedProduct.ToLowerInvariant() &&
+                     x.ProductKey == normalizedProduct &&
                      x.RevokedAt == null &&
                      x.ExpiresAt > now,
                 cancellationToken);
