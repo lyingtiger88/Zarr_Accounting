@@ -15,7 +15,7 @@ class LocalDatabase {
   LocalDatabase._();
 
   static const _databaseName = 'erp_accounting_client.db';
-  static const _databaseVersion = 12;
+  static const _databaseVersion = 13;
 
   static final LocalDatabase instance = LocalDatabase._();
 
@@ -271,6 +271,7 @@ class LocalDatabase {
     await _createAccountingSchema(db);
     await _createSalesInventoryCacheSchema(db);
     await _createDemoBusinessSchema(db);
+    await _createCalendarSchema(db);
   }
 
   Future<void> _upgradeSchema(
@@ -391,6 +392,10 @@ class LocalDatabase {
 
     if (oldVersion < 12) {
       await _createDemoBusinessSchema(db);
+    }
+
+    if (oldVersion < 13) {
+      await _createCalendarSchema(db);
     }
   }
 
@@ -613,6 +618,34 @@ class LocalDatabase {
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_local_store_drafts_sync
       ON local_store_drafts(company_id, entity_type, sync_status, updated_at)
+    ''');
+  }
+
+  Future<void> _createCalendarSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS calendar_items (
+        company_id TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        source_type TEXT NOT NULL,
+        event_date TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'Synced',
+        revision INTEGER NOT NULL DEFAULT 0,
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        sync_error TEXT,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(company_id, item_id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_calendar_items_company_date
+      ON calendar_items(company_id, event_date, is_deleted)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_calendar_items_pending
+      ON calendar_items(company_id, source_type, sync_status, updated_at)
     ''');
   }
 
@@ -1158,6 +1191,239 @@ class LocalDatabase {
             ' سند در حالت تست پر شده است.',
       );
     }
+  }
+
+  Future<void> mergeCalendarOverview({
+    required String companyId,
+    required DateTime from,
+    required DateTime to,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final fromDate = _dateOnly(from);
+    final toDate = _dateOnly(to);
+    final now = DateTime.now().toUtc().toIso8601String();
+
+    await _db.transaction((txn) async {
+      await txn.delete(
+        'calendar_items',
+        where: "company_id = ? AND source_type != 'User' AND event_date >= ? AND event_date <= ?",
+        whereArgs: [companyId, fromDate, toDate],
+      );
+
+      for (final item in items) {
+        final id = item['id']?.toString();
+        final eventDate = item['eventDate']?.toString();
+        if (id == null || id.isEmpty || eventDate == null) continue;
+
+        final sourceType = item['sourceType']?.toString() ?? 'User';
+        if (sourceType == 'User') {
+          final existing = await txn.query(
+            'calendar_items',
+            columns: ['sync_status'],
+            where: 'company_id = ? AND item_id = ?',
+            whereArgs: [companyId, id],
+            limit: 1,
+          );
+          if (existing.isNotEmpty &&
+              (existing.first['sync_status'] == 'PendingCreate' ||
+                  existing.first['sync_status'] == 'PendingUpdate' ||
+                  existing.first['sync_status'] == 'PendingDelete')) {
+            continue;
+          }
+        }
+
+        final revision = (item['revision'] as num?)?.toInt() ?? 0;
+        await txn.insert(
+          'calendar_items',
+          {
+            'company_id': companyId,
+            'item_id': id,
+            'source_type': sourceType,
+            'event_date': eventDate,
+            'payload_json': jsonEncode(item),
+            'sync_status': 'Synced',
+            'revision': revision,
+            'is_deleted': item['isDeleted'] == true ? 1 : 0,
+            'updated_at': item['updatedAt']?.toString() ?? now,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getCalendarItems({
+    required String companyId,
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final rows = await _db.query(
+      'calendar_items',
+      columns: ['payload_json'],
+      where: 'company_id = ? AND event_date >= ? AND event_date <= ? AND is_deleted = 0',
+      whereArgs: [companyId, _dateOnly(from), _dateOnly(to)],
+      orderBy: 'event_date ASC, updated_at ASC',
+    );
+    return rows
+        .map((row) => Map<String, dynamic>.from(
+              jsonDecode(row['payload_json'] as String) as Map,
+            ))
+        .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> getPendingCalendarEvents({
+    required String companyId,
+  }) async {
+    final rows = await _db.query(
+      'calendar_items',
+      where: "company_id = ? AND source_type = 'User' AND sync_status != 'Synced'",
+      whereArgs: [companyId],
+      orderBy: 'updated_at ASC',
+    );
+    return rows.map((row) {
+      final item = Map<String, dynamic>.from(
+        jsonDecode(row['payload_json'] as String) as Map,
+      );
+      item['_syncStatus'] = row['sync_status'];
+      return item;
+    }).toList(growable: false);
+  }
+
+  Future<String> saveCalendarEvent({
+    required String companyId,
+    required Map<String, dynamic> payload,
+    bool localOnly = false,
+  }) async {
+    final id = payload['id']?.toString() ?? _newId();
+    final now = DateTime.now().toUtc().toIso8601String();
+    final existing = await _db.query(
+      'calendar_items',
+      columns: ['revision'],
+      where: 'company_id = ? AND item_id = ?',
+      whereArgs: [companyId, id],
+      limit: 1,
+    );
+    final revision = existing.isEmpty
+        ? ((payload['revision'] as num?)?.toInt() ?? 0)
+        : (existing.first['revision'] as int? ?? 0);
+    final isCreate = revision == 0;
+    final syncStatus = localOnly
+        ? 'Synced'
+        : isCreate
+            ? 'PendingCreate'
+            : 'PendingUpdate';
+    final item = <String, dynamic>{
+      ...payload,
+      'id': id,
+      'sourceType': 'User',
+      'isReadOnly': false,
+      'isDeleted': false,
+      'revision': revision,
+      'updatedAt': now,
+    };
+
+    await _db.insert(
+      'calendar_items',
+      {
+        'company_id': companyId,
+        'item_id': id,
+        'source_type': 'User',
+        'event_date': item['eventDate']?.toString() ?? _dateOnly(DateTime.now()),
+        'payload_json': jsonEncode(item),
+        'sync_status': syncStatus,
+        'revision': revision,
+        'is_deleted': 0,
+        'updated_at': now,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return id;
+  }
+
+  Future<void> deleteCalendarEvent({
+    required String companyId,
+    required String eventId,
+    bool localOnly = false,
+  }) async {
+    final rows = await _db.query(
+      'calendar_items',
+      where: 'company_id = ? AND item_id = ? AND source_type = ?',
+      whereArgs: [companyId, eventId, 'User'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+
+    final row = rows.first;
+    final item = Map<String, dynamic>.from(
+      jsonDecode(row['payload_json'] as String) as Map,
+    );
+    final now = DateTime.now().toUtc().toIso8601String();
+    item['isDeleted'] = true;
+    item['updatedAt'] = now;
+    await _db.update(
+      'calendar_items',
+      {
+        'payload_json': jsonEncode(item),
+        'sync_status': localOnly ? 'Synced' : 'PendingDelete',
+        'is_deleted': 1,
+        'updated_at': now,
+      },
+      where: 'company_id = ? AND item_id = ?',
+      whereArgs: [companyId, eventId],
+    );
+  }
+
+  Future<void> markCalendarEventSynced({
+    required String companyId,
+    required String eventId,
+    required Map<String, dynamic> serverItem,
+  }) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _db.update(
+      'calendar_items',
+      {
+        'source_type': 'User',
+        'event_date': serverItem['eventDate']?.toString() ?? _dateOnly(DateTime.now()),
+        'payload_json': jsonEncode(serverItem),
+        'sync_status': 'Synced',
+        'revision': (serverItem['revision'] as num?)?.toInt() ?? 1,
+        'is_deleted': serverItem['isDeleted'] == true ? 1 : 0,
+        'sync_error': null,
+        'updated_at': serverItem['updatedAt']?.toString() ?? now,
+      },
+      where: 'company_id = ? AND item_id = ?',
+      whereArgs: [companyId, eventId],
+    );
+  }
+
+  Future<void> markCalendarEventDeletedSynced({
+    required String companyId,
+    required String eventId,
+  }) async {
+    await _db.update(
+      'calendar_items',
+      {
+        'sync_status': 'Synced',
+        'is_deleted': 1,
+        'sync_error': null,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'company_id = ? AND item_id = ?',
+      whereArgs: [companyId, eventId],
+    );
+  }
+
+  Future<void> markCalendarEventSyncError({
+    required String companyId,
+    required String eventId,
+    required String error,
+  }) async {
+    await _db.update(
+      'calendar_items',
+      {'sync_error': error, 'updated_at': DateTime.now().toUtc().toIso8601String()},
+      where: 'company_id = ? AND item_id = ?',
+      whereArgs: [companyId, eventId],
+    );
   }
 
   Future<void> replaceStoreEntities({
