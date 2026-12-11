@@ -290,9 +290,14 @@ class _EcosystemSettingsSectionState extends State<EcosystemSettingsSection> {
               onPressed: selectedScopes.isEmpty ||
                       name.text.trim().length < 2 ||
                       (isMaal &&
-                          (selectedScopes.contains('inventory.read') &&
-                              (selectedWarehouse == null ||
-                                  !selectedScopes.contains('warehouse.read'))))
+                          (!selectedScopes.contains('catalog.read') ||
+                              (selectedScopes.contains('catalog.cost.read') &&
+                                  !selectedScopes.contains('catalog.read')) ||
+                              (selectedScopes.contains('inventory.cost.read') &&
+                                  !selectedScopes.contains('inventory.read')) ||
+                              (selectedScopes.contains('inventory.read') &&
+                                  (selectedWarehouse == null ||
+                                      !selectedScopes.contains('warehouse.read')))))
                   ? null
                   : () => Navigator.pop(dialogContext, true),
               child: const Text('ایجاد اتصال امن'),
