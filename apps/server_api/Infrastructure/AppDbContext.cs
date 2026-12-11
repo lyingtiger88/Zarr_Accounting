@@ -53,6 +53,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TreasuryAccount> TreasuryAccounts => Set<TreasuryAccount>();
     public DbSet<TreasuryTransaction> TreasuryTransactions => Set<TreasuryTransaction>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
+    public DbSet<EcosystemConnection> EcosystemConnections => Set<EcosystemConnection>();
+    public DbSet<EcosystemCompanySettings> EcosystemCompanySettings => Set<EcosystemCompanySettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -929,6 +931,33 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.AccountingJournalEntryId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.ReversalJournalEntryId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EcosystemCompanySettings>(entity =>
+        {
+            entity.ToTable("ecosystem_company_settings");
+            entity.HasKey(x => x.CompanyId);
+            entity.Property(x => x.MobileCompanionEnabled).HasDefaultValue(true);
+            entity.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EcosystemConnection>(entity =>
+        {
+            entity.ToTable("ecosystem_connections");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ProductKey).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.DisplayName).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ScopesJson).HasColumnType("text").IsRequired();
+            entity.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => new { x.CompanyId, x.ProductKey, x.RevokedAt });
+            entity.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<CalendarEvent>(entity =>
