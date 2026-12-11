@@ -188,6 +188,14 @@ This roadmap is intentionally kept on the repository home page so the current pl
 
 ### Phase 5 — Management Layer
 
+- [x] Smart management calendar: Persian month view, tasks, appointments, reminders and financial commitments
+- [x] Read-only financial timeline from posted treasury, sales and purchase records
+- [x] Currency-safe planned/actual cash-flow summaries
+- [x] Offline-first calendar cache, revision-aware sync and soft-delete tombstones
+- [x] Dashboard navigation and quick access to the smart calendar
+- [ ] Background OS notifications for Windows and Android
+- [ ] Recurring events and snooze preferences
+- [ ] Cheque, receivable/payable and instalment due-date integrations
 - [ ] CRM
 - [ ] Customer interaction history
 - [ ] Contracts
