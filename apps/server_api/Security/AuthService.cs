@@ -128,6 +128,27 @@ public sealed class AuthService(
         var normalizedDeviceName = deviceName.ToLowerInvariant();
         var normalizedPlatform = platform.ToLowerInvariant();
 
+        if (normalizedPlatform is "android" or "ios")
+        {
+            var companionSettings = await db.EcosystemCompanySettings
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    x => x.CompanyId == user.CompanyId,
+                    cancellationToken);
+            if (companionSettings is { MobileCompanionEnabled: false })
+            {
+                AddSecurityAudit(
+                    user.CompanyId,
+                    user.Id,
+                    "MOBILE_COMPANION_LOGIN",
+                    "DENIED",
+                    user.Username,
+                    "Mobile companion access is disabled by the company owner.");
+                await db.SaveChangesAsync(cancellationToken);
+                return null;
+            }
+        }
+
         var device = await db.Devices.FirstOrDefaultAsync(
             x =>
                 x.UserId == user.Id &&
