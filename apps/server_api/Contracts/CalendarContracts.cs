@@ -45,14 +45,18 @@ public sealed record CalendarEventView(
     bool IsDeleted,
     DateTimeOffset UpdatedAt);
 
+public sealed record CalendarCurrencyTotalView(
+    string CurrencyCode,
+    decimal Amount);
+
 public sealed record CalendarSummaryView(
     int EventCount,
     int OpenTasks,
     int OverdueCommitments,
-    decimal PlannedIncoming,
-    decimal PlannedOutgoing,
-    decimal ActualReceipts,
-    decimal ActualPayments);
+    IReadOnlyList<CalendarCurrencyTotalView> PlannedIncoming,
+    IReadOnlyList<CalendarCurrencyTotalView> PlannedOutgoing,
+    IReadOnlyList<CalendarCurrencyTotalView> ActualReceipts,
+    IReadOnlyList<CalendarCurrencyTotalView> ActualPayments);
 
 public sealed record CalendarOverviewView(
     IReadOnlyList<CalendarEventView> Items,
