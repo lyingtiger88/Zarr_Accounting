@@ -2095,7 +2095,7 @@ ecosystemExternal.MapGet("/maal/snapshot", async (
 
     var canReadCatalog = EcosystemService.HasScope(connection, "catalog.read");
     var canReadInventory = EcosystemService.HasScope(connection, "inventory.read");
-    if (!canReadCatalog && !canReadInventory) return Results.Forbid();
+    if (!canReadCatalog) return Results.Forbid();
 
     var canReadCatalogCost = EcosystemService.HasScope(connection, "catalog.cost.read");
     var canReadInventoryCost = EcosystemService.HasScope(connection, "inventory.cost.read");
