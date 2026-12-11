@@ -272,7 +272,7 @@ public sealed class CalendarService(AppDbContext db)
 
         var startTime = ParseTime(request.StartTime, "Start time");
         var endTime = ParseTime(request.EndTime, "End time");
-        if (startTime.HasValue && endTime.HasValue && endTime <= startTime)
+        if (startTime.HasValue && endTime.HasValue && endTime.Value <= startTime.Value)
         {
             throw new ArgumentException("End time must be after start time.");
         }
@@ -362,7 +362,7 @@ public sealed class CalendarService(AppDbContext db)
         existing.Title = title;
         existing.Description = NullIfBlank(request.Description);
         existing.Type = request.Type;
-        existing.Status = CalendarEventStatus.Open;
+        existing.Status = request.Status;
         existing.EventDate = request.EventDate;
         existing.StartTime = request.IsAllDay ? null : startTime;
         existing.EndTime = request.IsAllDay ? null : endTime;
