@@ -346,6 +346,7 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Widget _buildHeader() {
+    final compact = MediaQuery.sizeOf(context).width < 560;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       decoration: const BoxDecoration(
@@ -399,11 +400,18 @@ class _CalendarPageState extends State<CalendarPage> {
               child: Icon(Icons.cloud_done_rounded, color: Color(0xFF278B62)),
             ),
           const SizedBox(width: 8),
-          FilledButton.icon(
-            onPressed: _busy ? null : _addEvent,
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('رویداد جدید'),
-          ),
+          if (compact)
+            IconButton.filled(
+              tooltip: 'رویداد جدید',
+              onPressed: _busy ? null : _addEvent,
+              icon: const Icon(Icons.add_rounded),
+            )
+          else
+            FilledButton.icon(
+              onPressed: _busy ? null : _addEvent,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('رویداد جدید'),
+            ),
         ],
       ),
     );
@@ -1535,12 +1543,16 @@ class _SurfaceCard extends StatelessWidget {
 
 String _formatCurrencyTotals(dynamic values) {
   if (values is! List || values.isEmpty) return '—';
-  return values.take(2).map((value) {
+  final formatted = values.map((value) {
     final item = Map<String, dynamic>.from(value as Map);
     final amount = (item['amount'] as num?) ?? 0;
     final currency = item['currencyCode']?.toString() ?? '';
     return '${_formatMoney(amount)} $currency'.trim();
-  }).join(' · ');
+  }).toList(growable: false);
+  if (formatted.length > 2) {
+    return '${formatted.take(2).join(' · ')} · +${_persian(formatted.length - 2)} ارز';
+  }
+  return formatted.join(' · ');
 }
 
 String _formatMoney(num value) {
