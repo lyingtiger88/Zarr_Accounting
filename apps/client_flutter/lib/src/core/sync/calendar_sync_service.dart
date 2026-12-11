@@ -123,9 +123,22 @@ class CalendarSyncService {
     final today = DateTime.now();
     final todayKey = _dateOnly(today);
 
-    num sumFor(String direction) => commitments
-        .where((item) => item['financialDirection'] == direction)
-        .fold<num>(0, (total, item) => total + ((item['amount'] as num?) ?? 0));
+    List<Map<String, dynamic>> totalsFor(String direction) {
+      final totals = <String, num>{};
+      for (final item in commitments.where(
+        (item) => item['financialDirection'] == direction,
+      )) {
+        final currency = item['currencyCode']?.toString() ?? 'IRR';
+        totals[currency] = (totals[currency] ?? 0) +
+            ((item['amount'] as num?) ?? 0);
+      }
+      return totals.entries
+          .map((entry) => <String, dynamic>{
+                'currencyCode': entry.key,
+                'amount': entry.value,
+              })
+          .toList(growable: false);
+    }
 
     return {
       'eventCount': items.where((item) => item['isDeleted'] != true).length,
@@ -138,10 +151,10 @@ class CalendarSyncService {
               (item['eventDate']?.toString() ?? '9999-12-31')
                   .compareTo(todayKey) < 0)
           .length,
-      'plannedIncoming': sumFor('Incoming'),
-      'plannedOutgoing': sumFor('Outgoing'),
-      'actualReceipts': 0,
-      'actualPayments': 0,
+      'plannedIncoming': totalsFor('Incoming'),
+      'plannedOutgoing': totalsFor('Outgoing'),
+      'actualReceipts': <Map<String, dynamic>>[],
+      'actualPayments': <Map<String, dynamic>>[],
     };
   }
 
