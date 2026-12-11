@@ -168,6 +168,24 @@ public sealed class EcosystemServiceTests
                     "unknown",
                     "محصول ناشناس",
                     ["calendar.events.read"])));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateConnectionAsync(
+                fixture.Company.Id,
+                fixture.User.Id,
+                new CreateEcosystemConnectionRequest(
+                    "maal",
+                    "دسترسی بهای خرید بدون کاتالوگ",
+                    ["catalog.cost.read"])));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateConnectionAsync(
+                fixture.Company.Id,
+                fixture.User.Id,
+                new CreateEcosystemConnectionRequest(
+                    "maal",
+                    "ارزش موجودی بدون مجوز موجودی",
+                    ["catalog.read", "inventory.cost.read"])));
     }
 
     private sealed class TestFixture : IAsyncDisposable
