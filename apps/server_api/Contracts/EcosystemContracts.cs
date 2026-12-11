@@ -71,8 +71,8 @@ public sealed record EcosystemMaalInventoryView(
     Guid ProductId,
     string Sku,
     string ProductName,
-    Guid? WarehouseId,
-    string? WarehouseName,
+    Guid WarehouseId,
+    string WarehouseName,
     decimal Quantity,
     decimal? AverageCost,
     decimal? InventoryValue,
@@ -81,8 +81,8 @@ public sealed record EcosystemMaalInventoryView(
 
 public sealed record EcosystemMaalSnapshotView(
     Guid CompanyId,
-    Guid WarehouseId,
-    string WarehouseName,
+    Guid? WarehouseId,
+    string? WarehouseName,
     IReadOnlyList<EcosystemMaalProductView> Products,
     IReadOnlyList<EcosystemMaalInventoryView> Inventory,
     DateTimeOffset GeneratedAtUtc);
