@@ -123,9 +123,12 @@ class CalendarSyncService {
     final today = DateTime.now();
     final todayKey = _dateOnly(today);
 
-    List<Map<String, dynamic>> totalsFor(String direction) {
+    List<Map<String, dynamic>> totalsFor(
+      Iterable<Map<String, dynamic>> source,
+      String direction,
+    ) {
       final totals = <String, num>{};
-      for (final item in commitments.where(
+      for (final item in source.where(
         (item) => item['financialDirection'] == direction,
       )) {
         final currency = item['currencyCode']?.toString() ?? 'IRR';
@@ -151,10 +154,16 @@ class CalendarSyncService {
               (item['eventDate']?.toString() ?? '9999-12-31')
                   .compareTo(todayKey) < 0)
           .length,
-      'plannedIncoming': totalsFor('Incoming'),
-      'plannedOutgoing': totalsFor('Outgoing'),
-      'actualReceipts': <Map<String, dynamic>>[],
-      'actualPayments': <Map<String, dynamic>>[],
+      'plannedIncoming': totalsFor(commitments, 'Incoming'),
+      'plannedOutgoing': totalsFor(commitments, 'Outgoing'),
+      'actualReceipts': totalsFor(
+        items.where((item) => item['sourceType'] == 'TreasuryTransaction'),
+        'Incoming',
+      ),
+      'actualPayments': totalsFor(
+        items.where((item) => item['sourceType'] == 'TreasuryTransaction'),
+        'Outgoing',
+      ),
     };
   }
 
