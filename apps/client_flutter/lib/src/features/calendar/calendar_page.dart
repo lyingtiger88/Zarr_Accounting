@@ -1146,25 +1146,25 @@ class _SummaryStrip extends StatelessWidget {
     final cards = <_SummaryData>[
       _SummaryData(
         'ورودی برنامه‌ریزی‌شده',
-        summary['plannedIncoming'] as num? ?? 0,
+        _formatCurrencyTotals(summary['plannedIncoming']),
         Icons.south_west_rounded,
         const Color(0xFF278B62),
       ),
       _SummaryData(
         'خروجی برنامه‌ریزی‌شده',
-        summary['plannedOutgoing'] as num? ?? 0,
+        _formatCurrencyTotals(summary['plannedOutgoing']),
         Icons.north_east_rounded,
         const Color(0xFFC7473A),
       ),
       _SummaryData(
         'دریافت ثبت‌شده',
-        summary['actualReceipts'] as num? ?? 0,
+        _formatCurrencyTotals(summary['actualReceipts']),
         Icons.download_rounded,
         const Color(0xFF16877D),
       ),
       _SummaryData(
         'پرداخت ثبت‌شده',
-        summary['actualPayments'] as num? ?? 0,
+        _formatCurrencyTotals(summary['actualPayments']),
         Icons.upload_rounded,
         const Color(0xFFB78316),
       ),
@@ -1197,7 +1197,7 @@ class _SummaryData {
   const _SummaryData(this.title, this.value, this.icon, this.color);
 
   final String title;
-  final num value;
+  final String value;
   final IconData icon;
   final Color color;
 }
@@ -1245,7 +1245,7 @@ class _SummaryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _formatMoney(data.value),
+                  data.value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1531,6 +1531,16 @@ class _SurfaceCard extends StatelessWidget {
       child: child,
     );
   }
+}
+
+String _formatCurrencyTotals(dynamic values) {
+  if (values is! List || values.isEmpty) return '—';
+  return values.take(2).map((value) {
+    final item = Map<String, dynamic>.from(value as Map);
+    final amount = (item['amount'] as num?) ?? 0;
+    final currency = item['currencyCode']?.toString() ?? '';
+    return '${_formatMoney(amount)} $currency'.trim();
+  }).join(' · ');
 }
 
 String _formatMoney(num value) {
