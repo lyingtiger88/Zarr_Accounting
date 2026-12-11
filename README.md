@@ -200,8 +200,10 @@ This roadmap is intentionally kept on the repository home page so the current pl
 - [x] Read-only calendar feed for independent Zurvan reminders
 - [x] Read-only catalog and warehouse inventory snapshot for Maal
 - [x] Mobile companion access setting and device-session revocation
-- [ ] Zurvan Windows/Android connector with local notification scheduling
-- [ ] Maal secure connector, catalog cache and offline reconciliation
+- [x] Zurvan Android WorkManager sync and local AlarmManager reminders
+- [ ] Zurvan Windows desktop connector
+- [x] Maal secure connector and read-only catalog/warehouse snapshot cache
+- [ ] Maal offline stock reconciliation
 - [ ] Idempotent Maal sales/returns write-back with accounting mappings
 - [ ] CRM
 - [ ] Customer interaction history
