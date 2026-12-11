@@ -1342,6 +1342,51 @@ class ApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> getCalendarOverview({
+    required String bearerToken,
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final response = await _request(
+      'GET',
+      '/api/calendar/overview?from=' +
+          Uri.encodeQueryComponent(_dateOnly(from)) +
+          '&to=' +
+          Uri.encodeQueryComponent(_dateOnly(to)),
+      bearerToken: bearerToken,
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  Future<Map<String, dynamic>> upsertCalendarEvent({
+    required String bearerToken,
+    required String eventId,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _request(
+      'PUT',
+      '/api/calendar/events/' + eventId,
+      bearerToken: bearerToken,
+      body: payload,
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  Future<void> deleteCalendarEvent({
+    required String bearerToken,
+    required String eventId,
+    required int revision,
+  }) async {
+    await _request(
+      'DELETE',
+      '/api/calendar/events/' +
+          eventId +
+          '?revision=' +
+          revision.toString(),
+      bearerToken: bearerToken,
+    );
+  }
+
   Future<List<Map<String, dynamic>>> getTreasuryAccounts({
     required String bearerToken,
   }) async {
