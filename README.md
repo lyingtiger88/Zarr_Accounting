@@ -30,7 +30,7 @@ This roadmap is intentionally kept on the repository home page so the current pl
 | **Phase 2** | Offline-first sync engine, online sync, USB delta sync, conflict handling | 🟡 In progress |
 | **Phase 3** | Sales, purchasing, customers, suppliers, cash/bank, cheques, tax | 🟡 In progress |
 | **Phase 4** | Inventory, warehouses, resources, assets, barcode/QR, serial/batch tracking | 🟡 In progress |
-| **Phase 5** | CRM, HR, projects, cost centers, management dashboards and workflows | ⚪ Planned |
+| **Phase 5** | Smart calendar, ecosystem integrations, CRM, HR, projects and management workflows | 🟡 In progress |
 | **Phase 6** | Backup, recovery, security hardening, installers, Android release, store readiness | ⚪ Planned |
 
 ### Phase 0 — Foundation
@@ -196,6 +196,13 @@ This roadmap is intentionally kept on the repository home page so the current pl
 - [ ] Background OS notifications for Windows and Android
 - [ ] Recurring events and snooze preferences
 - [ ] Cheque, receivable/payable and instalment due-date integrations
+- [x] Zarr Ecosystem Hub with scoped, revocable connections for Zurvan and Maal
+- [x] Read-only calendar feed for independent Zurvan reminders
+- [x] Read-only catalog and warehouse inventory snapshot for Maal
+- [x] Mobile companion access setting and device-session revocation
+- [ ] Zurvan Windows/Android connector with local notification scheduling
+- [ ] Maal secure connector, catalog cache and offline reconciliation
+- [ ] Idempotent Maal sales/returns write-back with accounting mappings
 - [ ] CRM
 - [ ] Customer interaction history
 - [ ] Contracts
