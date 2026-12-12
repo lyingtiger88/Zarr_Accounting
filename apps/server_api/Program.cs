@@ -2121,8 +2121,9 @@ ecosystemExternal.MapGet("/maal/snapshot", async (
         .FirstOrDefaultAsync(
             x => x.CompanyId == connection.CompanyId && x.IsBase && x.IsActive,
             cancellationToken);
-    if (baseCurrency is null)
-        return Results.Conflict(new { error = "A base currency must be configured before connecting Maal." });
+    var baseCurrencyCode = baseCurrency?.Code ?? "BASE";
+    var baseCurrencyName = baseCurrency?.Name ?? "ارز پایه تعریف نشده";
+    var baseCurrencySymbol = baseCurrency?.Symbol;
 
     var products = canReadCatalog
         ? (await storeService.GetProductsAsync(
@@ -2169,9 +2170,9 @@ ecosystemExternal.MapGet("/maal/snapshot", async (
         canReadWarehouse ? warehouse?.Name : null,
         products,
         inventory,
-        baseCurrency.Code,
-        baseCurrency.Name,
-        baseCurrency.Symbol,
+        baseCurrencyCode,
+        baseCurrencyName,
+        baseCurrencySymbol,
         DateTimeOffset.UtcNow));
 });
 
