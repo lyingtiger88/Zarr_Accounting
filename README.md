@@ -198,13 +198,12 @@ This roadmap is intentionally kept on the repository home page so the current pl
 - [ ] Cheque, receivable/payable and instalment due-date integrations
 - [x] Zarr Ecosystem Hub with scoped, revocable connections for Zurvan and Maal
 - [x] Read-only calendar feed for independent Zurvan reminders
-- [x] Read-only catalog and warehouse inventory snapshot for Maal
+- [x] Read-only catalog/warehouse snapshot and opt-in idempotent cash/POS sales write-back for Maal
 - [x] Mobile companion access setting and device-session revocation
 - [x] Zurvan Android WorkManager sync and local AlarmManager reminders
 - [ ] Zurvan Windows desktop connector
-- [x] Maal secure connector and read-only catalog/warehouse snapshot cache
-- [ ] Maal offline stock reconciliation
-- [ ] Idempotent Maal sales/returns write-back with accounting mappings
+- [x] Maal secure connector, product/stock cache, durable sales outbox and idempotent write-back
+- [ ] Maal credit/customer mapping, returns/refunds and offline stock reconciliation
 - [ ] CRM
 - [ ] Customer interaction history
 - [ ] Contracts
