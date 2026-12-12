@@ -587,6 +587,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<LedgerAccount>()
                 .WithMany()
+                .HasForeignKey(x => x.PosAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<LedgerAccount>()
+                .WithMany()
                 .HasForeignKey(x => x.SalesRevenueAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<LedgerAccount>()
@@ -623,6 +627,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.ExchangeRate).HasPrecision(24, 8);
             entity.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
             entity.HasIndex(x => new { x.CompanyId, x.DocumentDate });
+            entity.Property(x => x.ExternalReferenceKey).HasMaxLength(180);
+            entity.Property(x => x.ExternalPayloadHash).HasMaxLength(64);
+            entity.HasIndex(x => new { x.CompanyId, x.ExternalReferenceKey })
+                .IsUnique()
+                .HasFilter("\"ExternalReferenceKey\" IS NOT NULL");
             entity.HasOne<Company>()
                 .WithMany()
                 .HasForeignKey(x => x.CompanyId)

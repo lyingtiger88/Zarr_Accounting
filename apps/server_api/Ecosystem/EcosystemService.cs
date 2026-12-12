@@ -30,7 +30,8 @@ public sealed class EcosystemService(AppDbContext db)
                 "catalog.cost.read",
                 "inventory.read",
                 "inventory.cost.read",
-                "warehouse.read"
+                "warehouse.read",
+                "sales.write"
             }
         };
 
@@ -195,6 +196,14 @@ public sealed class EcosystemService(AppDbContext db)
             !requestedScopes.Contains("inventory.read", StringComparer.OrdinalIgnoreCase))
         {
             throw new ArgumentException("نمایش ارزش موجودی به مجوز خواندن موجودی نیاز دارد.");
+        }
+
+        if (requestedScopes.Contains("sales.write", StringComparer.OrdinalIgnoreCase) &&
+            (!requestedScopes.Contains("catalog.read", StringComparer.OrdinalIgnoreCase) ||
+             !requestedScopes.Contains("inventory.read", StringComparer.OrdinalIgnoreCase) ||
+             !requestedScopes.Contains("warehouse.read", StringComparer.OrdinalIgnoreCase)))
+        {
+            throw new ArgumentException("برای ثبت فروش مال، دسترسی موجودی و انبار انتخاب‌شده نیز الزامی است.");
         }
 
         if (requestedScopes.Contains("inventory.read", StringComparer.OrdinalIgnoreCase))

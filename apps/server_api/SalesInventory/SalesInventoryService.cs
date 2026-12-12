@@ -1,4 +1,7 @@
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using ERPAccounting.Api.Accounting;
 using ERPAccounting.Api.Contracts;
 using ERPAccounting.Api.Domain;
@@ -64,6 +67,7 @@ public sealed class SalesInventoryService(
             {
                 CompanyId = companyId,
                 CashAccountId = accounts["1110"].Id,
+                PosAccountId = accounts["1110"].Id,
                 ReceivablesAccountId = accounts["1200"].Id,
                 PayablesAccountId = accounts["2100"].Id,
                 InventoryAccountId = accounts["1300"].Id,
@@ -82,7 +86,8 @@ public sealed class SalesInventoryService(
 
         if (existingSettings is not null &&
             (!existingSettings.PayablesAccountId.HasValue ||
-             !existingSettings.PurchaseTaxReceivableAccountId.HasValue))
+             !existingSettings.PurchaseTaxReceivableAccountId.HasValue ||
+             !existingSettings.PosAccountId.HasValue))
         {
             var upgradeCodes = new[] { "2100", "1410" };
 
@@ -96,6 +101,7 @@ public sealed class SalesInventoryService(
                 upgradeAccounts.GetValueOrDefault("2100")?.Id;
             existingSettings.PurchaseTaxReceivableAccountId ??=
                 upgradeAccounts.GetValueOrDefault("1410")?.Id;
+            existingSettings.PosAccountId ??= existingSettings.CashAccountId;
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -382,6 +388,7 @@ public sealed class SalesInventoryService(
                 ReceivablesAccountId = request.ReceivablesAccountId,
                 PayablesAccountId = request.PayablesAccountId,
                 CashAccountId = request.CashAccountId,
+                PosAccountId = request.PosAccountId ?? request.CashAccountId,
                 SalesRevenueAccountId = request.SalesRevenueAccountId,
                 InventoryAccountId = request.InventoryAccountId,
                 CostOfGoodsSoldAccountId = request.CostOfGoodsSoldAccountId,
@@ -401,6 +408,7 @@ public sealed class SalesInventoryService(
                 settings.PayablesAccountId = request.PayablesAccountId;
             }
             settings.CashAccountId = request.CashAccountId;
+            settings.PosAccountId = request.PosAccountId ?? settings.PosAccountId ?? request.CashAccountId;
             settings.SalesRevenueAccountId = request.SalesRevenueAccountId;
             settings.InventoryAccountId = request.InventoryAccountId;
             settings.CostOfGoodsSoldAccountId = request.CostOfGoodsSoldAccountId;
@@ -601,6 +609,216 @@ public sealed class SalesInventoryService(
             cancellationToken);
     }
 
+    public async Task<EcosystemMaalSaleResult> ImportMaalSaleAsync(
+        EcosystemConnection connection,
+        EcosystemMaalSaleRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (connection.ProductKey != "maal" || connection.WarehouseId is not Guid warehouseId)
+            throw new InvalidOperationException("اتصال مال به انبار مشخصی متصل نیست.");
+
+        var externalSaleId = request.ExternalSaleId?.Trim() ?? string.Empty;
+        if (externalSaleId.Length is < 1 or > 80 ||
+            externalSaleId.Any(char.IsControl) ||
+            externalSaleId.Any(char.IsWhiteSpace))
+            throw new ArgumentException("شناسه فروش خارجی معتبر نیست.");
+
+        var invoiceNumber = request.InvoiceNumber?.Trim() ?? string.Empty;
+        if (invoiceNumber.Length is < 1 or > 80)
+            throw new ArgumentException("شماره فاکتور مال معتبر نیست.");
+
+        if (request.Lines is null || request.Lines.Count is < 1 or > 100)
+            throw new ArgumentException("فاکتور باید بین ۱ تا ۱۰۰ ردیف کالا داشته باشد.");
+
+        var currencyCode = request.CurrencyCode?.Trim() ?? string.Empty;
+        var baseCurrency = await db.Currencies
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.CompanyId == connection.CompanyId && x.IsBase && x.IsActive,
+                cancellationToken);
+
+        if (baseCurrency is null ||
+            !string.Equals(baseCurrency.Code, currencyCode, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "واحد پول فروشگاه مال با ارز پایه شرکت در زر یکسان نیست؛ ابتدا نگاشت ارز را تنظیم کنید.");
+
+        var paymentType = request.PaymentMethod?.Trim().ToUpperInvariant() switch
+        {
+            "CASH" => SalesPaymentType.Cash,
+            "POS" => SalesPaymentType.POS,
+            "CREDIT" => throw new InvalidOperationException(
+                "ارسال فروش نسیه تا زمان تعریف نگاشت مشتری و حساب تفصیلی در مال فعال نیست."),
+            _ => throw new ArgumentException("روش پرداخت فروش مال پشتیبانی نمی‌شود.")
+        };
+
+        if (request.Lines.Any(x =>
+                x.ProductId == Guid.Empty ||
+                x.Quantity <= 0 ||
+                x.UnitPrice < 0 ||
+                x.DiscountAmount < 0 ||
+                x.TaxAmount < 0 ||
+                x.DiscountAmount > x.Quantity * x.UnitPrice))
+            throw new ArgumentException("مقادیر یکی از ردیف‌های فاکتور معتبر نیست.");
+
+        var canonicalPayload = new
+        {
+            ExternalSaleId = externalSaleId,
+            InvoiceNumber = invoiceNumber,
+            request.DocumentDate,
+            PaymentMethod = paymentType.ToString(),
+            CurrencyCode = currencyCode.ToUpperInvariant(),
+            Lines = request.Lines
+                .OrderBy(x => x.ProductId)
+                .ThenBy(x => x.Quantity)
+                .ThenBy(x => x.UnitPrice)
+                .ThenBy(x => x.DiscountAmount)
+                .ThenBy(x => x.TaxAmount)
+                .Select(x => new
+                {
+                    x.ProductId,
+                    x.Quantity,
+                    x.UnitPrice,
+                    x.DiscountAmount,
+                    x.TaxAmount
+                })
+                .ToArray()
+        };
+        var payloadHash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(canonicalPayload))));
+
+        var externalReferenceKey = $"maal:{warehouseId:N}:{externalSaleId}";
+        if (externalReferenceKey.Length > 180)
+            throw new ArgumentException("شناسه فروش خارجی بیش از حد طولانی است.");
+
+        var existing = await db.SalesInvoices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.CompanyId == connection.CompanyId &&
+                     x.ExternalReferenceKey == externalReferenceKey,
+                cancellationToken);
+
+        var alreadyProcessed = existing is not null;
+        Guid invoiceId;
+
+        if (existing is not null)
+        {
+            if (!string.Equals(existing.ExternalPayloadHash, payloadHash, StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "شناسه فروش قبلاً با اطلاعات متفاوتی ثبت شده است؛ برای جلوگیری از ثبت تکراری، ارسال متوقف شد.");
+            if (existing.Status == SalesInvoiceStatus.Reversed)
+                throw new InvalidOperationException("فاکتور متناظر با این فروش قبلاً برگشت خورده.");
+            invoiceId = existing.Id;
+        }
+        else
+        {
+            var fiscalYear = await db.FiscalYears
+                .AsNoTracking()
+                .Where(x =>
+                    x.CompanyId == connection.CompanyId &&
+                    !x.IsClosed &&
+                    x.StartDate <= request.DocumentDate &&
+                    x.EndDate >= request.DocumentDate)
+                .OrderByDescending(x => x.StartDate)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (fiscalYear is null)
+                throw new InvalidOperationException(
+                    "برای تاریخ فروش مال، سال مالی باز و معتبر در زر پیدا نشد.");
+
+            var lines = request.Lines
+                .Select(x => new SalesInvoiceLineRequest(
+                    x.ProductId, x.Quantity, x.UnitPrice, x.DiscountAmount, x.TaxAmount))
+                .ToArray();
+
+            var createRequest = new CreateSalesInvoiceRequest(
+                fiscalYear.Id,
+                request.DocumentDate,
+                warehouseId,
+                null,
+                paymentType,
+                $"فروش مال {invoiceNumber} | شناسه خارجی {externalSaleId}",
+                lines,
+                ExternalReferenceKey: externalReferenceKey,
+                ExternalPayloadHash: payloadHash);
+
+            try
+            {
+                var created = await CreateSalesInvoiceAsync(
+                    connection.CompanyId,
+                    connection.CreatedByUserId,
+                    createRequest,
+                    cancellationToken);
+                invoiceId = created.Id;
+            }
+            catch (DbUpdateException)
+            {
+                db.ChangeTracker.Clear();
+                var concurrent = await db.SalesInvoices
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        x => x.CompanyId == connection.CompanyId &&
+                             x.ExternalReferenceKey == externalReferenceKey,
+                        cancellationToken);
+
+                if (concurrent is null ||
+                    !string.Equals(concurrent.ExternalPayloadHash, payloadHash, StringComparison.Ordinal))
+                    throw;
+                if (concurrent.Status == SalesInvoiceStatus.Reversed)
+                    throw new InvalidOperationException("فاکتور متناظر با این فروش قبلاً برگشت خورده.");
+
+                invoiceId = concurrent.Id;
+                alreadyProcessed = true;
+            }
+        }
+
+        var current = await db.SalesInvoices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == invoiceId && x.CompanyId == connection.CompanyId,
+                cancellationToken)
+            ?? throw new InvalidOperationException("فاکتور واردشده در زر پیدا نشد.");
+
+        if (current.Status == SalesInvoiceStatus.Draft)
+        {
+            try
+            {
+                await PostSalesInvoiceAsync(
+                    connection.CompanyId,
+                    connection.CreatedByUserId,
+                    invoiceId,
+                    cancellationToken);
+            }
+            catch (InvalidOperationException)
+            {
+                var afterConcurrentPost = await db.SalesInvoices
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        x => x.Id == invoiceId && x.CompanyId == connection.CompanyId,
+                        cancellationToken);
+                if (afterConcurrentPost?.Status != SalesInvoiceStatus.Posted)
+                    throw;
+                alreadyProcessed = true;
+            }
+        }
+        else if (current.Status != SalesInvoiceStatus.Posted)
+        {
+            throw new InvalidOperationException("وضعیت فاکتور برای ثبت فروش معتبر نیست.");
+        }
+
+        var finalInvoice = await BuildInvoiceViewAsync(
+            invoiceId, connection.CompanyId, cancellationToken);
+
+        return new EcosystemMaalSaleResult(
+            externalSaleId,
+            finalInvoice.Id,
+            finalInvoice.Number,
+            finalInvoice.AccountingJournalEntryId,
+            finalInvoice.AccountingJournalNumber,
+            finalInvoice.GrandTotal,
+            alreadyProcessed,
+            finalInvoice.PostedAt);
+    }
+
     public async Task<SalesInvoiceView> CreateSalesInvoiceAsync(
         Guid companyId,
         Guid userId,
@@ -611,6 +829,14 @@ public sealed class SalesInventoryService(
         {
             throw new ArgumentException(
                 "Sales invoice requires at least one line.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ExternalReferenceKey) &&
+            (request.ExternalReferenceKey.Length > 180 ||
+             string.IsNullOrWhiteSpace(request.ExternalPayloadHash) ||
+             request.ExternalPayloadHash.Length != 64))
+        {
+            throw new ArgumentException("External invoice idempotency metadata is invalid.");
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(
@@ -704,6 +930,8 @@ public sealed class SalesInventoryService(
             WarehouseId = warehouse.Id,
             PaymentType = request.PaymentType,
             Description = NullIfBlank(request.Description),
+            ExternalReferenceKey = NullIfBlank(request.ExternalReferenceKey),
+            ExternalPayloadHash = NullIfBlank(request.ExternalPayloadHash),
             CreatedByUserId = userId
         };
 
@@ -1005,10 +1233,12 @@ public sealed class SalesInventoryService(
 
         var journalLines = new List<CreateJournalLineRequest>();
 
-        var settlementAccountId =
-            invoice.PaymentType == SalesPaymentType.Cash
-                ? settings.CashAccountId
-                : settings.ReceivablesAccountId;
+        var settlementAccountId = invoice.PaymentType switch
+        {
+            SalesPaymentType.Cash => settings.CashAccountId,
+            SalesPaymentType.POS => settings.PosAccountId ?? settings.CashAccountId,
+            _ => settings.ReceivablesAccountId
+        };
 
         if (invoice.PaymentType == SalesPaymentType.Credit &&
             invoice.CustomerDetailAccountId is null)
@@ -2978,7 +3208,8 @@ public sealed class SalesInventoryService(
 
         if (settings is not null &&
             settings.PayablesAccountId.HasValue &&
-            settings.PurchaseTaxReceivableAccountId.HasValue)
+            settings.PurchaseTaxReceivableAccountId.HasValue &&
+            settings.PosAccountId.HasValue)
         {
             return settings;
         }
@@ -3005,6 +3236,11 @@ public sealed class SalesInventoryService(
             request.CostOfGoodsSoldAccountId,
             request.SalesTaxPayableAccountId
         };
+
+        if (request.PosAccountId is Guid posAccountId)
+        {
+            ids.Add(posAccountId);
+        }
 
         if (request.PayablesAccountId is Guid payablesId)
         {
@@ -3040,6 +3276,13 @@ public sealed class SalesInventoryService(
             accounts[request.CashAccountId],
             AccountType.Asset,
             "Cash");
+        if (request.PosAccountId is Guid posSettlementAccountId)
+        {
+            ValidateAccountType(
+                accounts[posSettlementAccountId],
+                AccountType.Asset,
+                "POS settlement");
+        }
         ValidateAccountType(
             accounts[request.SalesRevenueAccountId],
             AccountType.Revenue,
@@ -4039,6 +4282,7 @@ public sealed class SalesInventoryService(
             settings.ReceivablesAccountId,
             settings.PayablesAccountId,
             settings.CashAccountId,
+            settings.PosAccountId,
             settings.SalesRevenueAccountId,
             settings.InventoryAccountId,
             settings.CostOfGoodsSoldAccountId,

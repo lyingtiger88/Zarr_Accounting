@@ -212,6 +212,12 @@ class _SalesInventorySettingsPageState
                               ),
                               const SizedBox(height: 12),
                               _accountField(
+                                keyName: 'posAccountId',
+                                label: 'حساب تسویه کارت‌خوان (POS)',
+                                type: 'Asset',
+                              ),
+                              const SizedBox(height: 12),
+                              _accountField(
                                 keyName:
                                     'salesRevenueAccountId',
                                 label: 'درآمد فروش',

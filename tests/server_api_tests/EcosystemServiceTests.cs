@@ -97,6 +97,63 @@ public sealed class EcosystemServiceTests
     }
 
     [Fact]
+    public async Task MaalSalesWriteScopeRequiresInventoryAndPinnedWarehouse()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var service = new EcosystemService(fixture.Db);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateConnectionAsync(
+                fixture.Company.Id,
+                fixture.User.Id,
+                new CreateEcosystemConnectionRequest(
+                    "maal",
+                    "فروش بدون موجودی",
+                    ["catalog.read", "sales.write"])));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateConnectionAsync(
+                fixture.Company.Id,
+                fixture.User.Id,
+                new CreateEcosystemConnectionRequest(
+                    "maal",
+                    "فروش بدون کاتالوگ",
+                    ["inventory.read", "warehouse.read", "sales.write"],
+                    fixture.Warehouse.Id)));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateConnectionAsync(
+                fixture.Company.Id,
+                fixture.User.Id,
+                new CreateEcosystemConnectionRequest(
+                    "maal",
+                    "فروش بدون مجوز انبار",
+                    ["catalog.read", "inventory.read", "sales.write"],
+                    fixture.Warehouse.Id)));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateConnectionAsync(
+                fixture.Company.Id,
+                fixture.User.Id,
+                new CreateEcosystemConnectionRequest(
+                    "maal",
+                    "فروش بدون انبار انتخاب‌شده",
+                    ["catalog.read", "inventory.read", "warehouse.read", "sales.write"])));
+
+        var created = await service.CreateConnectionAsync(
+            fixture.Company.Id,
+            fixture.User.Id,
+            new CreateEcosystemConnectionRequest(
+                "maal",
+                "فروشگاه مجاز",
+                ["catalog.read", "inventory.read", "warehouse.read", "sales.write"],
+                fixture.Warehouse.Id));
+
+        Assert.Contains("sales.write", created.Connection.Scopes);
+        Assert.Equal(fixture.Warehouse.Id, created.Connection.WarehouseId);
+    }
+
+    [Fact]
     public async Task MobileCompanionCanBeDisabledAndRevokesExistingAndroidSessions()
     {
         await using var fixture = await TestFixture.CreateAsync();

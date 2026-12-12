@@ -85,6 +85,7 @@ public static class SalesInventorySchemaBootstrapper
                     CONSTRAINT "PK_sales_inventory_settings" PRIMARY KEY,
                 "ReceivablesAccountId" TEXT NOT NULL,
                 "CashAccountId" TEXT NOT NULL,
+                "PosAccountId" TEXT NULL,
                 "SalesRevenueAccountId" TEXT NOT NULL,
                 "InventoryAccountId" TEXT NOT NULL,
                 "CostOfGoodsSoldAccountId" TEXT NOT NULL,
@@ -99,6 +100,9 @@ public static class SalesInventorySchemaBootstrapper
                     ON DELETE RESTRICT,
                 CONSTRAINT "FK_sales_inventory_settings_cash"
                     FOREIGN KEY ("CashAccountId") REFERENCES ledger_accounts ("Id")
+                    ON DELETE RESTRICT,
+                CONSTRAINT "FK_sales_inventory_settings_pos"
+                    FOREIGN KEY ("PosAccountId") REFERENCES ledger_accounts ("Id")
                     ON DELETE RESTRICT,
                 CONSTRAINT "FK_sales_inventory_settings_revenue"
                     FOREIGN KEY ("SalesRevenueAccountId") REFERENCES ledger_accounts ("Id")
@@ -128,6 +132,8 @@ public static class SalesInventorySchemaBootstrapper
                 "PaymentType" TEXT NOT NULL,
                 "Status" TEXT NOT NULL,
                 "Description" TEXT NULL,
+                "ExternalReferenceKey" TEXT NULL,
+                "ExternalPayloadHash" TEXT NULL,
                 "Subtotal" TEXT NOT NULL,
                 "DiscountTotal" TEXT NOT NULL,
                 "TaxTotal" TEXT NOT NULL,
@@ -503,6 +509,18 @@ public static class SalesInventorySchemaBootstrapper
             "ALTER TABLE sales_inventory_settings ADD COLUMN \"PurchaseTaxReceivableAccountId\" TEXT NULL;",
             cancellationToken);
         await EnsureSqliteColumnAsync(
+            db, "sales_inventory_settings", "PosAccountId",
+            "ALTER TABLE sales_inventory_settings ADD COLUMN \"PosAccountId\" TEXT NULL;",
+            cancellationToken);
+        await EnsureSqliteColumnAsync(
+            db, "sales_invoices", "ExternalReferenceKey",
+            "ALTER TABLE sales_invoices ADD COLUMN \"ExternalReferenceKey\" TEXT NULL;",
+            cancellationToken);
+        await EnsureSqliteColumnAsync(
+            db, "sales_invoices", "ExternalPayloadHash",
+            "ALTER TABLE sales_invoices ADD COLUMN \"ExternalPayloadHash\" TEXT NULL;",
+            cancellationToken);
+        await EnsureSqliteColumnAsync(
             db, "sales_invoice_lines", "LotNumber",
             "ALTER TABLE sales_invoice_lines ADD COLUMN \"LotNumber\" TEXT NULL;",
             cancellationToken);
@@ -552,6 +570,9 @@ public static class SalesInventorySchemaBootstrapper
             "ALTER TABLE purchase_receipt_lines ADD COLUMN \"PurchaseOrderLineId\" TEXT NULL;",
             cancellationToken);
 
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_sales_invoices_CompanyId_ExternalReferenceKey\" ON sales_invoices (\"CompanyId\", \"ExternalReferenceKey\") WHERE \"ExternalReferenceKey\" IS NOT NULL;",
+            cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS \"IX_stock_movements_Company_Product_Lot\" ON stock_movements (\"CompanyId\", \"ProductId\", \"LotNumber\");",
             cancellationToken);
@@ -664,6 +685,7 @@ public static class SalesInventorySchemaBootstrapper
                     CONSTRAINT "PK_sales_inventory_settings" PRIMARY KEY,
                 "ReceivablesAccountId" uuid NOT NULL,
                 "CashAccountId" uuid NOT NULL,
+                "PosAccountId" uuid NULL,
                 "SalesRevenueAccountId" uuid NOT NULL,
                 "InventoryAccountId" uuid NOT NULL,
                 "CostOfGoodsSoldAccountId" uuid NOT NULL,
@@ -678,6 +700,9 @@ public static class SalesInventorySchemaBootstrapper
                     ON DELETE RESTRICT,
                 CONSTRAINT "FK_sales_inventory_settings_cash"
                     FOREIGN KEY ("CashAccountId") REFERENCES ledger_accounts ("Id")
+                    ON DELETE RESTRICT,
+                CONSTRAINT "FK_sales_inventory_settings_pos"
+                    FOREIGN KEY ("PosAccountId") REFERENCES ledger_accounts ("Id")
                     ON DELETE RESTRICT,
                 CONSTRAINT "FK_sales_inventory_settings_revenue"
                     FOREIGN KEY ("SalesRevenueAccountId") REFERENCES ledger_accounts ("Id")
@@ -707,6 +732,8 @@ public static class SalesInventorySchemaBootstrapper
                 "PaymentType" character varying(30) NOT NULL,
                 "Status" character varying(30) NOT NULL,
                 "Description" character varying(500) NULL,
+                "ExternalReferenceKey" character varying(180) NULL,
+                "ExternalPayloadHash" character varying(64) NULL,
                 "Subtotal" numeric(20,4) NOT NULL,
                 "DiscountTotal" numeric(20,4) NOT NULL,
                 "TaxTotal" numeric(20,4) NOT NULL,
@@ -1099,6 +1126,18 @@ public static class SalesInventorySchemaBootstrapper
             await db.Database.ExecuteSqlRawAsync(command, cancellationToken);
         }
 
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE sales_inventory_settings ADD COLUMN IF NOT EXISTS \"PosAccountId\" uuid NULL;",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE sales_invoices ADD COLUMN IF NOT EXISTS \"ExternalReferenceKey\" character varying(180) NULL;",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE sales_invoices ADD COLUMN IF NOT EXISTS \"ExternalPayloadHash\" character varying(64) NULL;",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_sales_invoices_CompanyId_ExternalReferenceKey\" ON sales_invoices (\"CompanyId\", \"ExternalReferenceKey\") WHERE \"ExternalReferenceKey\" IS NOT NULL;",
+            cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE purchase_receipts ADD COLUMN IF NOT EXISTS \"PurchaseOrderId\" uuid NULL;",
             cancellationToken);

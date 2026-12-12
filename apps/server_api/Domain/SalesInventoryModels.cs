@@ -23,7 +23,8 @@ public enum SalesInvoiceStatus
 public enum SalesPaymentType
 {
     Credit,
-    Cash
+    Cash,
+    POS
 }
 
 public enum PurchaseOrderStatus
@@ -113,6 +114,7 @@ public sealed class SalesInventorySettings
     public required Guid ReceivablesAccountId { get; set; }
     public Guid? PayablesAccountId { get; set; }
     public required Guid CashAccountId { get; set; }
+    public Guid? PosAccountId { get; set; }
     public required Guid SalesRevenueAccountId { get; set; }
     public required Guid InventoryAccountId { get; set; }
     public required Guid CostOfGoodsSoldAccountId { get; set; }
@@ -136,6 +138,8 @@ public sealed class SalesInvoice
     public SalesPaymentType PaymentType { get; set; } = SalesPaymentType.Credit;
     public SalesInvoiceStatus Status { get; set; } = SalesInvoiceStatus.Draft;
     public string? Description { get; set; }
+    public string? ExternalReferenceKey { get; set; }
+    public string? ExternalPayloadHash { get; set; }
     public decimal Subtotal { get; set; }
     public decimal DiscountTotal { get; set; }
     public decimal TaxTotal { get; set; }

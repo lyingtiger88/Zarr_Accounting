@@ -4,7 +4,7 @@
 
 - **Zarr (زر)** is the company-scoped source of truth for accounting, products, warehouses, stock and management commitments.
 - **Zurvan (زروان)** is an independent calendar and reminder client. It imports only approved Zarr calendar data and schedules notifications locally.
-- **Maal (مال)** is a retail/store extension. Its initial integration reads the selected Zarr warehouse's product catalog and stock snapshot.
+- **Maal (مال)** is a retail/store extension. It reads a selected Zarr warehouse snapshot and, with a separate `sales.write` grant, posts validated cash/POS sales back into Zarr accounting and stock.
 
 Products do not access each other's SQLite databases. All cross-product exchange goes through versioned HTTPS APIs.
 
@@ -26,6 +26,7 @@ Zarr ASP.NET API
   /api/ecosystem/connections
   /api/ecosystem/v1/calendar
   /api/ecosystem/v1/maal/snapshot
+  /api/ecosystem/v1/maal/sales
         |
         +---- hashed, revocable product token
         |
@@ -41,7 +42,7 @@ Zarr ASP.NET API
 3. Zarr generates a high-entropy bearer token once. Only its SHA-256 hash is stored in the database.
 4. The plaintext token is shown only in the creation response. The user must copy it into the target application and store it in that application's platform secure storage.
 5. Tokens expire after 365 days and can be revoked immediately from Zarr Settings.
-6. Product APIs are read-only in this milestone. They cannot post journal entries, invoices or stock movements.
+6. Maal remains read-only unless an Owner/Administrator explicitly grants `sales.write`; this grant is warehouse-pinned and posts sales only through Zarr's domain services.
 7. Financial amounts, purchase costs and inventory valuation are not granted by default.
 8. The Maal inventory connection is pinned to one active warehouse belonging to the same Zarr company.
 
@@ -74,12 +75,16 @@ Zurvan should persist imported items locally and schedule its own Windows/Androi
 | `inventory.read` | Quantity and low-stock status in the linked warehouse |
 | `inventory.cost.read` | Average cost and inventory value |
 | `warehouse.read` | Linked warehouse identity and name |
+| `sales.write` | Post validated cash/POS sales as Zarr invoices, stock issues and accounting journals |
 
-Endpoint:
+Endpoints:
 
 - `GET /api/ecosystem/v1/maal/snapshot`
+- `POST /api/ecosystem/v1/maal/sales`
 
-An inventory connection must include `inventory.read` and `warehouse.read`, and must be pinned to an active warehouse. A catalog-only connection does not require a warehouse.
+An inventory connection must include `inventory.read` and `warehouse.read`, and must be pinned to an active warehouse. A catalog-only connection does not require a warehouse. The `sales.write` scope additionally requires `inventory.read` and `warehouse.read`; the selected warehouse is taken from the token and is never accepted from the request body.
+
+The sale endpoint accepts a stable external sale ID, invoice date/number, base-currency code, payment method and product lines. It accepts cash and POS only; credit sales require customer/detail-account mapping. It validates the company's active base currency, creates a Zarr sales invoice and posts it through the existing sales, inventory and accounting services. A unique per-company external reference and SHA-256 payload hash make identical retries safe; reusing the same ID with different content is rejected. POS uses the configurable POS settlement account. Existing companies default this account to the cash account until an Owner configures a separate clearing account.
 
 ## Mobile companion mode
 
@@ -96,13 +101,15 @@ This switch is separate from the Zurvan and Maal product tokens.
 
 The Zarr desktop UI does not need to remain open for external products to read data, provided the Zarr API host remains running and reachable. The current development default is loopback-only (`127.0.0.1:5000)); that address cannot be used by a phone or another computer. For cross-device use, deploy the API on a reachable HTTPS host or run a properly secured LAN service. Do not expose the development HTTP listener directly to the public internet.
 
-Zurvan should keep its own local event cache and native reminder scheduler. Maal should keep its local product/stock cache and queue changes while offline.
+Zurvan keeps its own local event cache and native reminder scheduler. Maal keeps its local product/stock cache and a durable local sales outbox. A completed local sale is queued in the same SQLite transaction as the sale record; MAAL attempts immediate best-effort posting after checkout and retries while MAAL is running. The Zarr desktop UI may be closed, but the HTTPS API host must remain reachable for the sale to post.
 
 ## Data ownership and future write-back
 
-The initial connector is deliberately read-only.
+Maal's catalog and warehouse snapshot remains read-only. Sales write-back is enabled only through the separately granted `sales.write` scope.
 
-Future Maal write-back must use idempotent external transaction IDs and server-side validation before Zarr posts any accounting or stock transaction. A sale must not directly overwrite a stock balance. It must create a validated sales/stock movement through the Zarr domain service, with explicit mappings for products, warehouse, payment method and accounting accounts.
+The current write-back implementation uses a stable external sale ID plus a payload hash, server-side product/company validation, the token's pinned warehouse, Zarr's sales invoice posting service, stock movement generation and journal posting. It never overwrites a stock balance directly.
+
+The current boundary is intentionally narrow: cash and POS sales in the company's base currency are supported. Credit sales, customer detail-account mapping, returns, tax-code mapping, and automatic stock reservations are follow-up work. Product mapping on MAAL currently uses a unique exact SKU match, falling back to a unique exact barcode match; ambiguous or missing matches are not posted.
 
 Future due-date integrations (cheques, receivables, payables and instalments) should expose read-only calendar items from their owning Zarr modules rather than duplicate those records in the calendar.
 
@@ -114,6 +121,7 @@ Implemented in this milestone:
 - Owner/Administrator-only connection management;
 - scope-checked Zurvan calendar feed;
 - scope-checked Maal catalog/inventory snapshot;
+- optional warehouse-pinned `sales.write` permission and idempotent cash/POS sale posting into invoices, stock movements and accounting journals;
 - warehouse pinning for Maal inventory;
 - mobile companion enable/disable policy and revocation of existing mobile sessions;
 - settings UI for consent, scopes, connection management and one-time token display.
@@ -121,6 +129,6 @@ Implemented in this milestone:
 Follow-up connector work:
 
 - Zurvan Android WorkManager sync and local AlarmManager notifications are implemented; Windows desktop connector remains pending.
-- Maal secure token storage and read-only catalog/warehouse snapshot cache are implemented in the MAAL `feature/store-mvp` branch.
+- MAAL local sales outbox, unique SKU/barcode mapping, base-currency check and retry path are implemented in the MAAL `feature/maal-sales-writeback` branch.
+- MAAL credit/customer mapping, returns, bulk mapping and safe reassignment of existing product mappings;
 - hosted/Windows-service deployment profile for the Zarr API;
-- Maal sale/return write-back after account and product mapping is configured.

@@ -2081,6 +2081,7 @@ ecosystemExternal.MapGet("/maal/snapshot", async (
     HttpRequest request,
     EcosystemService ecosystemService,
     SalesInventoryService storeService,
+    AppDbContext db,
     CancellationToken cancellationToken) =>
 {
     var rawHeader = request.Headers.Authorization.ToString();
@@ -2114,6 +2115,15 @@ ecosystemExternal.MapGet("/maal/snapshot", async (
         if (warehouse is null)
             return Results.Conflict(new { error = "The linked warehouse is no longer available." });
     }
+
+    var baseCurrency = await db.Currencies
+        .AsNoTracking()
+        .FirstOrDefaultAsync(
+            x => x.CompanyId == connection.CompanyId && x.IsBase && x.IsActive,
+            cancellationToken);
+    var baseCurrencyCode = baseCurrency?.Code ?? "BASE";
+    var baseCurrencyName = baseCurrency?.Name ?? "ارز پایه تعریف نشده";
+    var baseCurrencySymbol = baseCurrency?.Symbol;
 
     var products = canReadCatalog
         ? (await storeService.GetProductsAsync(
@@ -2160,7 +2170,49 @@ ecosystemExternal.MapGet("/maal/snapshot", async (
         canReadWarehouse ? warehouse?.Name : null,
         products,
         inventory,
+        baseCurrencyCode,
+        baseCurrencyName,
+        baseCurrencySymbol,
         DateTimeOffset.UtcNow));
+});
+
+ecosystemExternal.MapPost("/maal/sales", async (
+    HttpRequest request,
+    EcosystemMaalSaleRequest payload,
+    EcosystemService ecosystemService,
+    SalesInventoryService storeService,
+    CancellationToken cancellationToken) =>
+{
+    var rawHeader = request.Headers.Authorization.ToString();
+    var token = rawHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        ? rawHeader["Bearer ".Length..].Trim()
+        : null;
+    var connection = await ecosystemService.ResolveConnectionAsync(
+        token,
+        "maal",
+        cancellationToken);
+    if (connection is null) return Results.Unauthorized();
+    if (!EcosystemService.HasScope(connection, "sales.write"))
+        return Results.Forbid();
+    if (connection.WarehouseId is null)
+        return Results.Conflict(new { error = "The Maal connection is not pinned to a warehouse." });
+
+    try
+    {
+        var result = await storeService.ImportMaalSaleAsync(
+            connection,
+            payload,
+            cancellationToken);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
 });
 
 var accounting = app.MapGroup("/api/accounting");
