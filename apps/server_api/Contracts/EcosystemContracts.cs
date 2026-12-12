@@ -85,4 +85,32 @@ public sealed record EcosystemMaalSnapshotView(
     string? WarehouseName,
     IReadOnlyList<EcosystemMaalProductView> Products,
     IReadOnlyList<EcosystemMaalInventoryView> Inventory,
+    string BaseCurrencyCode,
+    string BaseCurrencyName,
+    string? BaseCurrencySymbol,
     DateTimeOffset GeneratedAtUtc);
+
+public sealed record EcosystemMaalSaleLineRequest(
+    Guid ProductId,
+    decimal Quantity,
+    decimal UnitPrice,
+    decimal DiscountAmount,
+    decimal TaxAmount);
+
+public sealed record EcosystemMaalSaleRequest(
+    string ExternalSaleId,
+    string InvoiceNumber,
+    DateOnly DocumentDate,
+    string PaymentMethod,
+    string CurrencyCode,
+    IReadOnlyList<EcosystemMaalSaleLineRequest> Lines);
+
+public sealed record EcosystemMaalSaleResult(
+    string ExternalSaleId,
+    Guid InvoiceId,
+    string InvoiceNumber,
+    Guid? JournalEntryId,
+    string? JournalNumber,
+    decimal GrandTotal,
+    bool AlreadyProcessed,
+    DateTimeOffset? PostedAt);
