@@ -88,6 +88,7 @@ public sealed record EcosystemMaalSnapshotView(
     string BaseCurrencyCode,
     string BaseCurrencyName,
     string? BaseCurrencySymbol,
+    bool SalesWriteEnabled,
     DateTimeOffset GeneratedAtUtc);
 
 public sealed record EcosystemMaalSaleLineRequest(
