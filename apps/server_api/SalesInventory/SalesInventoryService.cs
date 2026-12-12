@@ -686,7 +686,7 @@ public sealed class SalesInventoryService(
         var payloadHash = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(canonicalPayload))));
 
-        var externalReferenceKey = $"maal:{connection.Id:N}:{externalSaleId}";
+        var externalReferenceKey = $"maal:{warehouseId:N}:{externalSaleId}";
         if (externalReferenceKey.Length > 180)
             throw new ArgumentException("شناسه فروش خارجی بیش از حد طولانی است.");
 
