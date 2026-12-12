@@ -85,6 +85,7 @@ public static class SalesInventorySchemaBootstrapper
                     CONSTRAINT "PK_sales_inventory_settings" PRIMARY KEY,
                 "ReceivablesAccountId" TEXT NOT NULL,
                 "CashAccountId" TEXT NOT NULL,
+                "PosAccountId" TEXT NULL,
                 "SalesRevenueAccountId" TEXT NOT NULL,
                 "InventoryAccountId" TEXT NOT NULL,
                 "CostOfGoodsSoldAccountId" TEXT NOT NULL,
@@ -99,6 +100,9 @@ public static class SalesInventorySchemaBootstrapper
                     ON DELETE RESTRICT,
                 CONSTRAINT "FK_sales_inventory_settings_cash"
                     FOREIGN KEY ("CashAccountId") REFERENCES ledger_accounts ("Id")
+                    ON DELETE RESTRICT,
+                CONSTRAINT "FK_sales_inventory_settings_pos"
+                    FOREIGN KEY ("PosAccountId") REFERENCES ledger_accounts ("Id")
                     ON DELETE RESTRICT,
                 CONSTRAINT "FK_sales_inventory_settings_revenue"
                     FOREIGN KEY ("SalesRevenueAccountId") REFERENCES ledger_accounts ("Id")
@@ -128,6 +132,8 @@ public static class SalesInventorySchemaBootstrapper
                 "PaymentType" TEXT NOT NULL,
                 "Status" TEXT NOT NULL,
                 "Description" TEXT NULL,
+                "ExternalReferenceKey" TEXT NULL,
+                "ExternalPayloadHash" TEXT NULL,
                 "Subtotal" TEXT NOT NULL,
                 "DiscountTotal" TEXT NOT NULL,
                 "TaxTotal" TEXT NOT NULL,
@@ -664,6 +670,7 @@ public static class SalesInventorySchemaBootstrapper
                     CONSTRAINT "PK_sales_inventory_settings" PRIMARY KEY,
                 "ReceivablesAccountId" uuid NOT NULL,
                 "CashAccountId" uuid NOT NULL,
+                "PosAccountId" uuid NULL,
                 "SalesRevenueAccountId" uuid NOT NULL,
                 "InventoryAccountId" uuid NOT NULL,
                 "CostOfGoodsSoldAccountId" uuid NOT NULL,
@@ -678,6 +685,9 @@ public static class SalesInventorySchemaBootstrapper
                     ON DELETE RESTRICT,
                 CONSTRAINT "FK_sales_inventory_settings_cash"
                     FOREIGN KEY ("CashAccountId") REFERENCES ledger_accounts ("Id")
+                    ON DELETE RESTRICT,
+                CONSTRAINT "FK_sales_inventory_settings_pos"
+                    FOREIGN KEY ("PosAccountId") REFERENCES ledger_accounts ("Id")
                     ON DELETE RESTRICT,
                 CONSTRAINT "FK_sales_inventory_settings_revenue"
                     FOREIGN KEY ("SalesRevenueAccountId") REFERENCES ledger_accounts ("Id")
@@ -707,6 +717,8 @@ public static class SalesInventorySchemaBootstrapper
                 "PaymentType" character varying(30) NOT NULL,
                 "Status" character varying(30) NOT NULL,
                 "Description" character varying(500) NULL,
+                "ExternalReferenceKey" character varying(180) NULL,
+                "ExternalPayloadHash" character varying(64) NULL,
                 "Subtotal" numeric(20,4) NOT NULL,
                 "DiscountTotal" numeric(20,4) NOT NULL,
                 "TaxTotal" numeric(20,4) NOT NULL,
