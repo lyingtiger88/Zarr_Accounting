@@ -130,5 +130,5 @@ Follow-up connector work:
 
 - Zurvan Android WorkManager sync and local AlarmManager notifications are implemented; Windows desktop connector remains pending.
 - MAAL local sales outbox, unique SKU/barcode mapping, base-currency check and retry path are implemented in the MAAL `feature/maal-sales-writeback` branch.
-- MAAL credit/customer mapping, returns and manual product mapping UI;
+- MAAL credit/customer mapping, returns, bulk mapping and safe reassignment of existing product mappings;
 - hosted/Windows-service deployment profile for the Zarr API;
