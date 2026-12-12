@@ -574,7 +574,7 @@ public static class SalesInventorySchemaBootstrapper
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_sales_invoices_CompanyId_ExternalReferenceKey\" ON sales_invoices (\"CompanyId\", \"ExternalReferenceKey\") WHERE \"ExternalReferenceKey\" IS NOT NULL;",
             cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
-            "CREATE INDEX IF NOT EXISTS \"IX_stock_movements_Company_Product_Lot\" ON stock_movements (\"CompanyId\", \"ProductId\", \"LotNumber\");
+            "CREATE INDEX IF NOT EXISTS \"IX_stock_movements_Company_Product_Lot\" ON stock_movements (\"CompanyId\", \"ProductId\", \"LotNumber\");",
             cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS \"IX_stock_movements_Company_Serial\" ON stock_movements (\"CompanyId\", \"SerialNumber\");",
