@@ -2192,7 +2192,10 @@ ecosystemExternal.MapPost("/maal/sales", async (
         "maal",
         cancellationToken);
     if (connection is null) return Results.Unauthorized();
-    if (!EcosystemService.HasScope(connection, "sales.write"))
+    if (!EcosystemService.HasScope(connection, "sales.write") ||
+        !EcosystemService.HasScope(connection, "catalog.read") ||
+        !EcosystemService.HasScope(connection, "inventory.read") ||
+        !EcosystemService.HasScope(connection, "warehouse.read"))
         return Results.Forbid();
     if (connection.WarehouseId is null)
         return Results.Conflict(new { error = "The Maal connection is not pinned to a warehouse." });
