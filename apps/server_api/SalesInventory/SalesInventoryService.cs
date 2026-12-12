@@ -3276,10 +3276,10 @@ public sealed class SalesInventoryService(
             accounts[request.CashAccountId],
             AccountType.Asset,
             "Cash");
-        if (request.PosAccountId is Guid posAccountId)
+        if (request.PosAccountId is Guid posSettlementAccountId)
         {
             ValidateAccountType(
-                accounts[posAccountId],
+                accounts[posSettlementAccountId],
                 AccountType.Asset,
                 "POS settlement");
         }
