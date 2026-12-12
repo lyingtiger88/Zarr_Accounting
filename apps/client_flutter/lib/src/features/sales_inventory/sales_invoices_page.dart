@@ -493,7 +493,14 @@ class _SalesInvoicesPageState
   }
 
   String _paymentText(String paymentType) {
-    return paymentType == 'Credit' ? 'نسیه' : 'نقدی';
+    switch (paymentType) {
+      case 'Credit':
+        return 'نسیه';
+      case 'POS':
+        return 'کارت‌خوان';
+      default:
+        return 'نقدی';
+    }
   }
 
   @override

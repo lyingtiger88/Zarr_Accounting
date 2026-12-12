@@ -817,6 +817,10 @@ class _NewSalesInvoicePageState
                                       child: Text('نقدی'),
                                     ),
                                     DropdownMenuItem(
+                                      value: 'POS',
+                                      child: Text('کارت‌خوان'),
+                                    ),
+                                    DropdownMenuItem(
                                       value: 'Credit',
                                       child: Text('نسیه'),
                                     ),
@@ -827,7 +831,7 @@ class _NewSalesInvoicePageState
                                           if (value == null) return;
                                           setState(() {
                                             _paymentType = value;
-                                            if (value == 'Cash') {
+                                            if (value != 'Credit') {
                                               _customerId = null;
                                             }
                                           });

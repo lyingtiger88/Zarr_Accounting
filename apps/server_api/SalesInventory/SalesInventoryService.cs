@@ -3031,10 +3031,12 @@ public sealed class SalesInventoryService(
             companyId,
             cancellationToken);
 
-        var settlementAccount =
-            invoice.PaymentType == SalesPaymentType.Cash
-                ? settings.CashAccountId
-                : settings.ReceivablesAccountId;
+        var settlementAccount = invoice.PaymentType switch
+        {
+            SalesPaymentType.Cash => settings.CashAccountId,
+            SalesPaymentType.POS => settings.PosAccountId ?? settings.CashAccountId,
+            _ => settings.ReceivablesAccountId
+        };
 
         var journalLines = new List<CreateJournalLineRequest>();
 
