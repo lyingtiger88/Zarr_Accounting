@@ -117,6 +117,16 @@ public sealed class EcosystemServiceTests
                 fixture.User.Id,
                 new CreateEcosystemConnectionRequest(
                     "maal",
+                    "فروش بدون کاتالوگ",
+                    ["inventory.read", "warehouse.read", "sales.write"],
+                    fixture.Warehouse.Id)));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CreateConnectionAsync(
+                fixture.Company.Id,
+                fixture.User.Id,
+                new CreateEcosystemConnectionRequest(
+                    "maal",
                     "فروش بدون مجوز انبار",
                     ["catalog.read", "inventory.read", "sales.write"],
                     fixture.Warehouse.Id)));
