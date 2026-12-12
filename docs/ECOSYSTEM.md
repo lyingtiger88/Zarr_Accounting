@@ -84,6 +84,8 @@ Endpoints:
 
 An inventory connection must include `inventory.read` and `warehouse.read`, and must be pinned to an active warehouse. A catalog-only connection does not require a warehouse. The `sales.write` scope additionally requires `inventory.read` and `warehouse.read`; the selected warehouse is taken from the token and is never accepted from the request body.
 
+The snapshot response includes `salesWriteEnabled`, reflecting whether the token carries the `sales.write` scope. MAAL uses this capability flag to avoid queuing sales for read-only connections.
+
 The sale endpoint accepts a stable external sale ID, invoice date/number, base-currency code, payment method and product lines. It accepts cash and POS only; credit sales require customer/detail-account mapping. It validates the company's active base currency, creates a Zarr sales invoice and posts it through the existing sales, inventory and accounting services. A unique per-company external reference and SHA-256 payload hash make identical retries safe; reusing the same ID with different content is rejected. POS uses the configurable POS settlement account. Existing companies default this account to the cash account until an Owner configures a separate clearing account.
 
 ## Mobile companion mode

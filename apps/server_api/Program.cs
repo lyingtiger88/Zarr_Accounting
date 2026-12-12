@@ -2173,6 +2173,7 @@ ecosystemExternal.MapGet("/maal/snapshot", async (
         baseCurrencyCode,
         baseCurrencyName,
         baseCurrencySymbol,
+        EcosystemService.HasScope(connection, "sales.write"),
         DateTimeOffset.UtcNow));
 });
 
