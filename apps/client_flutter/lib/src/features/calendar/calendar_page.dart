@@ -355,6 +355,13 @@ class _CalendarPageState extends State<CalendarPage> {
       ),
       child: Row(
         children: [
+          IconButton(
+            tooltip: 'بازگشت',
+            onPressed: () {
+              Navigator.of(context).maybePop();
+            },
+            icon: const Icon(Icons.arrow_forward_rounded),
+          ),
           Container(
             width: 42,
             height: 42,
