@@ -60,6 +60,7 @@ public sealed record SalesInventorySettingsView(
     Guid ReceivablesAccountId,
     Guid? PayablesAccountId,
     Guid CashAccountId,
+    Guid? PosAccountId,
     Guid SalesRevenueAccountId,
     Guid InventoryAccountId,
     Guid CostOfGoodsSoldAccountId,
@@ -76,7 +77,8 @@ public sealed record UpdateSalesInventorySettingsRequest(
     Guid SalesTaxPayableAccountId,
     bool PreventNegativeStock,
     Guid? PayablesAccountId = null,
-    Guid? PurchaseTaxReceivableAccountId = null);
+    Guid? PurchaseTaxReceivableAccountId = null,
+    Guid? PosAccountId = null);
 
 public sealed record StockBalanceView(
     Guid ProductId,
@@ -181,7 +183,9 @@ public sealed record CreateSalesInvoiceRequest(
     string? Description,
     IReadOnlyList<SalesInvoiceLineRequest> Lines,
     Guid? CurrencyId = null,
-    decimal? ExchangeRate = null);
+    decimal? ExchangeRate = null,
+    string? ExternalReferenceKey = null,
+    string? ExternalPayloadHash = null);
 
 public sealed record SalesInvoiceLineView(
     Guid Id,
