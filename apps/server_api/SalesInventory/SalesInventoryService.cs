@@ -1,4 +1,7 @@
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using ERPAccounting.Api.Accounting;
 using ERPAccounting.Api.Contracts;
 using ERPAccounting.Api.Domain;
@@ -64,6 +67,7 @@ public sealed class SalesInventoryService(
             {
                 CompanyId = companyId,
                 CashAccountId = accounts["1110"].Id,
+                PosAccountId = accounts["1110"].Id,
                 ReceivablesAccountId = accounts["1200"].Id,
                 PayablesAccountId = accounts["2100"].Id,
                 InventoryAccountId = accounts["1300"].Id,
@@ -82,7 +86,8 @@ public sealed class SalesInventoryService(
 
         if (existingSettings is not null &&
             (!existingSettings.PayablesAccountId.HasValue ||
-             !existingSettings.PurchaseTaxReceivableAccountId.HasValue))
+             !existingSettings.PurchaseTaxReceivableAccountId.HasValue ||
+             !existingSettings.PosAccountId.HasValue))
         {
             var upgradeCodes = new[] { "2100", "1410" };
 
@@ -96,6 +101,7 @@ public sealed class SalesInventoryService(
                 upgradeAccounts.GetValueOrDefault("2100")?.Id;
             existingSettings.PurchaseTaxReceivableAccountId ??=
                 upgradeAccounts.GetValueOrDefault("1410")?.Id;
+            existingSettings.PosAccountId ??= existingSettings.CashAccountId;
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -382,6 +388,7 @@ public sealed class SalesInventoryService(
                 ReceivablesAccountId = request.ReceivablesAccountId,
                 PayablesAccountId = request.PayablesAccountId,
                 CashAccountId = request.CashAccountId,
+                PosAccountId = request.PosAccountId ?? request.CashAccountId,
                 SalesRevenueAccountId = request.SalesRevenueAccountId,
                 InventoryAccountId = request.InventoryAccountId,
                 CostOfGoodsSoldAccountId = request.CostOfGoodsSoldAccountId,
@@ -401,6 +408,7 @@ public sealed class SalesInventoryService(
                 settings.PayablesAccountId = request.PayablesAccountId;
             }
             settings.CashAccountId = request.CashAccountId;
+            settings.PosAccountId = request.PosAccountId ?? settings.PosAccountId ?? request.CashAccountId;
             settings.SalesRevenueAccountId = request.SalesRevenueAccountId;
             settings.InventoryAccountId = request.InventoryAccountId;
             settings.CostOfGoodsSoldAccountId = request.CostOfGoodsSoldAccountId;
@@ -1005,10 +1013,12 @@ public sealed class SalesInventoryService(
 
         var journalLines = new List<CreateJournalLineRequest>();
 
-        var settlementAccountId =
-            invoice.PaymentType == SalesPaymentType.Cash
-                ? settings.CashAccountId
-                : settings.ReceivablesAccountId;
+        var settlementAccountId = invoice.PaymentType switch
+        {
+            SalesPaymentType.Cash => settings.CashAccountId,
+            SalesPaymentType.POS => settings.PosAccountId ?? settings.CashAccountId,
+            _ => settings.ReceivablesAccountId
+        };
 
         if (invoice.PaymentType == SalesPaymentType.Credit &&
             invoice.CustomerDetailAccountId is null)
@@ -2978,7 +2988,8 @@ public sealed class SalesInventoryService(
 
         if (settings is not null &&
             settings.PayablesAccountId.HasValue &&
-            settings.PurchaseTaxReceivableAccountId.HasValue)
+            settings.PurchaseTaxReceivableAccountId.HasValue &&
+            settings.PosAccountId.HasValue)
         {
             return settings;
         }
@@ -3005,6 +3016,11 @@ public sealed class SalesInventoryService(
             request.CostOfGoodsSoldAccountId,
             request.SalesTaxPayableAccountId
         };
+
+        if (request.PosAccountId is Guid posAccountId)
+        {
+            ids.Add(posAccountId);
+        }
 
         if (request.PayablesAccountId is Guid payablesId)
         {
@@ -3040,6 +3056,13 @@ public sealed class SalesInventoryService(
             accounts[request.CashAccountId],
             AccountType.Asset,
             "Cash");
+        if (request.PosAccountId is Guid posAccountId)
+        {
+            ValidateAccountType(
+                accounts[posAccountId],
+                AccountType.Asset,
+                "POS settlement");
+        }
         ValidateAccountType(
             accounts[request.SalesRevenueAccountId],
             AccountType.Revenue,
@@ -4039,6 +4062,7 @@ public sealed class SalesInventoryService(
             settings.ReceivablesAccountId,
             settings.PayablesAccountId,
             settings.CashAccountId,
+            settings.PosAccountId,
             settings.SalesRevenueAccountId,
             settings.InventoryAccountId,
             settings.CostOfGoodsSoldAccountId,
