@@ -186,6 +186,14 @@ class _EcosystemSettingsSectionState extends State<EcosystemSettingsSection> {
                       context,
                       setDialogState,
                       selectedScopes,
+                      'sales.write',
+                      'ثبت فروش در زر',
+                      'ثبت فاکتور، خروج موجودی و سند حسابداری در انبار انتخاب‌شده؛ این مجوز به‌صورت پیش‌فرض خاموش است.',
+                    ),
+                    _scopeTile(
+                      context,
+                      setDialogState,
+                      selectedScopes,
                       'catalog.cost.read',
                       'بهای خرید کالا',
                       'اطلاعات بهای خرید؛ به‌صورت پیش‌فرض خاموش است.',
@@ -291,6 +299,10 @@ class _EcosystemSettingsSectionState extends State<EcosystemSettingsSection> {
                       name.text.trim().length < 2 ||
                       (isMaal &&
                           (!selectedScopes.contains('catalog.read') ||
+                               (selectedScopes.contains('sales.write') &&
+                                   (!selectedScopes.contains('inventory.read') ||
+                                       !selectedScopes.contains('warehouse.read') ||
+                                       selectedWarehouse == null)) ||
                               (selectedScopes.contains('catalog.cost.read') &&
                                   !selectedScopes.contains('catalog.read')) ||
                               (selectedScopes.contains('inventory.cost.read') &&
