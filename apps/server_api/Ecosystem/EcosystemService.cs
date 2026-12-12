@@ -199,7 +199,8 @@ public sealed class EcosystemService(AppDbContext db)
         }
 
         if (requestedScopes.Contains("sales.write", StringComparer.OrdinalIgnoreCase) &&
-            (!requestedScopes.Contains("inventory.read", StringComparer.OrdinalIgnoreCase) ||
+            (!requestedScopes.Contains("catalog.read", StringComparer.OrdinalIgnoreCase) ||
+             !requestedScopes.Contains("inventory.read", StringComparer.OrdinalIgnoreCase) ||
              !requestedScopes.Contains("warehouse.read", StringComparer.OrdinalIgnoreCase)))
         {
             throw new ArgumentException("برای ثبت فروش مال، دسترسی موجودی و انبار انتخاب‌شده نیز الزامی است.");
