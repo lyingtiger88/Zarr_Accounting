@@ -181,12 +181,6 @@ public static class SalesInventorySchemaBootstrapper
             ON sales_invoices ("CompanyId", "DocumentDate");
             """,
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS
-                "IX_sales_invoices_CompanyId_ExternalReferenceKey"
-            ON sales_invoices ("CompanyId", "ExternalReferenceKey")
-            WHERE "ExternalReferenceKey" IS NOT NULL;
-            """,
-            """
             CREATE TABLE IF NOT EXISTS sales_invoice_lines (
                 "Id" TEXT NOT NULL CONSTRAINT "PK_sales_invoice_lines" PRIMARY KEY,
                 "SalesInvoiceId" TEXT NOT NULL,
@@ -782,12 +776,6 @@ public static class SalesInventorySchemaBootstrapper
             CREATE INDEX IF NOT EXISTS
                 "IX_sales_invoices_CompanyId_DocumentDate"
             ON sales_invoices ("CompanyId", "DocumentDate");
-            """,
-            """
-            CREATE UNIQUE INDEX IF NOT EXISTS
-                "IX_sales_invoices_CompanyId_ExternalReferenceKey"
-            ON sales_invoices ("CompanyId", "ExternalReferenceKey")
-            WHERE "ExternalReferenceKey" IS NOT NULL;
             """,
             """
             CREATE TABLE IF NOT EXISTS sales_invoice_lines (
