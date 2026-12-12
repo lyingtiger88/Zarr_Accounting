@@ -181,6 +181,12 @@ public static class SalesInventorySchemaBootstrapper
             ON sales_invoices ("CompanyId", "DocumentDate");
             """,
             """
+            CREATE UNIQUE INDEX IF NOT EXISTS
+                "IX_sales_invoices_CompanyId_ExternalReferenceKey"
+            ON sales_invoices ("CompanyId", "ExternalReferenceKey")
+            WHERE "ExternalReferenceKey" IS NOT NULL;
+            """,
+            """
             CREATE TABLE IF NOT EXISTS sales_invoice_lines (
                 "Id" TEXT NOT NULL CONSTRAINT "PK_sales_invoice_lines" PRIMARY KEY,
                 "SalesInvoiceId" TEXT NOT NULL,
@@ -509,6 +515,18 @@ public static class SalesInventorySchemaBootstrapper
             "ALTER TABLE sales_inventory_settings ADD COLUMN \"PurchaseTaxReceivableAccountId\" TEXT NULL;",
             cancellationToken);
         await EnsureSqliteColumnAsync(
+            db, "sales_inventory_settings", "PosAccountId",
+            "ALTER TABLE sales_inventory_settings ADD COLUMN \"PosAccountId\" TEXT NULL;",
+            cancellationToken);
+        await EnsureSqliteColumnAsync(
+            db, "sales_invoices", "ExternalReferenceKey",
+            "ALTER TABLE sales_invoices ADD COLUMN \"ExternalReferenceKey\" TEXT NULL;",
+            cancellationToken);
+        await EnsureSqliteColumnAsync(
+            db, "sales_invoices", "ExternalPayloadHash",
+            "ALTER TABLE sales_invoices ADD COLUMN \"ExternalPayloadHash\" TEXT NULL;",
+            cancellationToken);
+        await EnsureSqliteColumnAsync(
             db, "sales_invoice_lines", "LotNumber",
             "ALTER TABLE sales_invoice_lines ADD COLUMN \"LotNumber\" TEXT NULL;",
             cancellationToken);
@@ -559,7 +577,10 @@ public static class SalesInventorySchemaBootstrapper
             cancellationToken);
 
         await db.Database.ExecuteSqlRawAsync(
-            "CREATE INDEX IF NOT EXISTS \"IX_stock_movements_Company_Product_Lot\" ON stock_movements (\"CompanyId\", \"ProductId\", \"LotNumber\");",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_sales_invoices_CompanyId_ExternalReferenceKey\" ON sales_invoices (\"CompanyId\", \"ExternalReferenceKey\") WHERE \"ExternalReferenceKey\" IS NOT NULL;",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS \"IX_stock_movements_Company_Product_Lot\" ON stock_movements (\"CompanyId\", \"ProductId\", \"LotNumber\");
             cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS \"IX_stock_movements_Company_Serial\" ON stock_movements (\"CompanyId\", \"SerialNumber\");",
@@ -761,6 +782,12 @@ public static class SalesInventorySchemaBootstrapper
             CREATE INDEX IF NOT EXISTS
                 "IX_sales_invoices_CompanyId_DocumentDate"
             ON sales_invoices ("CompanyId", "DocumentDate");
+            """,
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS
+                "IX_sales_invoices_CompanyId_ExternalReferenceKey"
+            ON sales_invoices ("CompanyId", "ExternalReferenceKey")
+            WHERE "ExternalReferenceKey" IS NOT NULL;
             """,
             """
             CREATE TABLE IF NOT EXISTS sales_invoice_lines (
@@ -1111,6 +1138,18 @@ public static class SalesInventorySchemaBootstrapper
             await db.Database.ExecuteSqlRawAsync(command, cancellationToken);
         }
 
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE sales_inventory_settings ADD COLUMN IF NOT EXISTS \"PosAccountId\" uuid NULL;",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE sales_invoices ADD COLUMN IF NOT EXISTS \"ExternalReferenceKey\" character varying(180) NULL;",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE sales_invoices ADD COLUMN IF NOT EXISTS \"ExternalPayloadHash\" character varying(64) NULL;",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_sales_invoices_CompanyId_ExternalReferenceKey\" ON sales_invoices (\"CompanyId\", \"ExternalReferenceKey\") WHERE \"ExternalReferenceKey\" IS NOT NULL;",
+            cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE purchase_receipts ADD COLUMN IF NOT EXISTS \"PurchaseOrderId\" uuid NULL;",
             cancellationToken);
