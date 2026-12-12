@@ -202,6 +202,7 @@ This roadmap is intentionally kept on the repository home page so the current pl
 - [x] Mobile companion access setting and device-session revocation
 - [x] Zurvan Android WorkManager sync and local AlarmManager reminders
 - [ ] Zurvan Windows desktop connector
+- [x] Company-level Mobile Companion policy in Settings for Android/iOS access and device-session revocation
 - [x] Maal secure connector, product/stock cache, durable sales outbox and idempotent write-back
 - [ ] Maal credit/customer mapping, returns/refunds and offline stock reconciliation
 - [ ] CRM
